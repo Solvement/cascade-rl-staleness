@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ $OSTYPE == msys* ]]; then
+    # Git Bash resolves python3 to the Windows Store shortcut on a default install.
+    python3() { python "$@"; }
+    export -f python3
+fi
 check() {
     local cmd
     cmd=$(bash hpc/submit.sh "$1")
-    [[ $cmd == *"--save-steps 8"* && $cmd == *"--no-requeue"* && $cmd == *"$2"* ]]
+    [[ $cmd == *"--save-steps 8"* && $cmd == *"$2"* ]]
+    if [[ $1 == G0 ]]; then
+        [[ $cmd == *"--no-requeue"* ]]
+    else
+        [[ $cmd == *"--requeue --open-mode=append"* ]]
+    fi
 }
 check G0 "--k 1 --steps 16"
 check S1 "--seed 100 --k 1 --steps 96"
@@ -24,7 +34,10 @@ if SEED=3 bash hpc/submit.sh I2; then exit 1; fi
 if K=3 bash hpc/submit.sh I1; then exit 1; fi
 if SEED=1 bash hpc/submit.sh P1; then exit 1; fi
 K=8 SEED=5 check I1 "--stage1-id example --protocol frozen.json --protocol-id digest"
-if K=2 SEED=5 bash hpc/submit.sh I1; then exit 1; fi
+for k in 2 4; do
+    if SEED=5 K=$k bash hpc/submit.sh I1; then exit 1; fi
+    if K=$k SEED=6 bash hpc/submit.sh I1; then exit 1; fi
+done
 if BATCH=32 bash hpc/submit.sh I1; then exit 1; fi
 if PI1_ID='' bash hpc/submit.sh I1; then exit 1; fi
 echo "Training templates OK"

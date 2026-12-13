@@ -42,15 +42,17 @@
   "dependentRequired":{"protocol_id":["stage2_protocol"],"stage2_protocol":["protocol_id"]},
   "allOf":[
     {
+      "if":{"properties":{"kind":{"const":"EXPERIMENT"}}},
+      "then":{"properties":{"stage2_protocol":{"properties":{"kind":{"const":"EXPERIMENT"}}}}},
+      "else":{"properties":{"stage2_protocol":{"properties":{"kind":{"const":"SYNTHETIC"}}}}}
+    },
+    {
       "if":{"properties":{"schema":{"const":"cascade-balanced-1"}}},
       "then":{
         "required":["stage2_protocol","protocol_id"],
         "properties":{
           "plan":{"properties":{"design":{"const":"balanced"}}},
-          "stage2_protocol":{
-            "type":"object","required":["design","i1_seeds","cut_level","if_cadence","p1","grid_pp","shared_lr","stage1_id","batch","budget_ok"],
-            "properties":{"design":{"const":"balanced"},"cut_level":{"const":0},"i1_seeds":{"const":[1,2,3,4,5]},"budget_ok":{"const":true}}
-          },
+          "stage2_protocol":{"$ref":"#/$defs/balancedProtocol"},
           "runs":{"maxItems":24,"items":{
             "required":["protocol_id","reference_model_id","repeat"],
             "properties":{"protocol_id":{"$ref":"#/$defs/hash"},"reference_model_id":{"$ref":"#/$defs/hash"}},
@@ -61,7 +63,8 @@
         }
       },
       "else":{"properties":{
-        "plan":{"not":{"properties":{"design":{"const":"balanced"}}}},
+        "plan":{"$ref":"#/$defs/archive","not":{"required":["r_count"]}},
+        "stage2_protocol":{"$ref":"#/$defs/archive"},
         "runs":{"items":{
           "properties":{"stage":{"enum":["I1","I2"]}},
           "if":{"properties":{"k":{"enum":[2,4]}}},
@@ -149,6 +152,40 @@
     },
     "requireIF":{"properties":{"forward_kl":{"required":["if"]}}},
     "lr":{"enum":[0.00001,0.000005,0.00002]},
+    "levels":{"type":"array","minItems":5,"maxItems":5,"uniqueItems":true,"items":{"type":"number","exclusiveMinimum":0,"maximum":100}},
+    "archive":{
+      "properties":{"design":{"not":{"const":"balanced"}},"i1_seeds":false,"i1_seeds_per_k":false}
+    },
+    "balancedMatrix":{
+      "type":"object",
+      "required":["design","i1_counts","i1_seeds","i2_count","r_count","if_cadence","frozen_at_ns"],
+      "properties":{
+        "design":{"const":"balanced"},"cut_level":{"type":"integer","const":0},
+        "i1_seeds":{"const":[1,2,3,4,5]},"i1_seeds_per_k":{"type":"integer","const":5},
+        "i1_counts":{"const":[5,5,5,5]},"i2_count":{"type":"integer","const":2},"r_count":{"type":"integer","const":2},
+        "if_cadence":{"enum":["full","sparse"]},"frozen_at_ns":{"type":"integer","minimum":1}
+      }
+    },
+    "balancedProtocol":{
+      "$ref":"#/$defs/balancedMatrix",
+      "required":["cut_level","i1_seeds_per_k","p1","grid_pp","shared_lr","stage1_id","batch","budget_ok"],
+      "properties":{
+        "protocol_id":false,"budget_ok":{"const":true},
+        "grid_pp":{"$ref":"#/$defs/levels"},"shared_lr":{"$ref":"#/$defs/lr"},
+        "stage1_id":{"$ref":"#/$defs/hash"},"batch":{"enum":[8,16]},
+        "p1":{
+          "type":"array","minItems":4,"maxItems":4,"uniqueItems":true,
+          "items":{
+            "type":"object","required":["k","seed","lr","step","complete","collapse","gain_pp"],
+            "properties":{
+              "k":{"enum":[1,8]},"seed":{"enum":[101,102]},"lr":{"$ref":"#/$defs/lr"},
+              "step":{"const":48},"complete":{"const":true},"collapse":{"const":false},
+              "gain_pp":{"type":"number","minimum":-100,"maximum":100}
+            }
+          }
+        }
+      }
+    },
     "plan":{
       "type":"object",
       "required":["design","i1_counts","i2_count","learning_rate","batch","frozen_at_ns","if_cadence","p1_step48_means_pp","gain_levels_pp","s1_gate_model_id"],
@@ -157,10 +194,10 @@
         "s1_gate_model_id":{"$ref":"#/$defs/hash"},"frozen_at_ns":{"type":"integer","minimum":1},
         "if_cadence":{"enum":["full","sparse"]},
         "p1_step48_means_pp":{"type":"object","required":["1","8"],"maxProperties":2,"additionalProperties":{"type":"number","minimum":3,"maximum":100}},
-        "gain_levels_pp":{"type":"array","minItems":5,"maxItems":5,"uniqueItems":true,"items":{"type":"number","exclusiveMinimum":0,"maximum":100}}
+        "gain_levels_pp":{"$ref":"#/$defs/levels"}
       },
       "oneOf":[
-        {"required":["i1_seeds","r_count"],"properties":{"design":{"const":"balanced"},"i1_counts":{"const":[5,5,5,5]},"i1_seeds":{"const":[1,2,3,4,5]},"i2_count":{"const":2},"r_count":{"const":2}}},
+        {"$ref":"#/$defs/balancedMatrix"},
         {"properties":{"design":{"const":"standard"},"i1_counts":{"const":[5,3,3,5]}}},
         {"properties":{"design":{"const":"capacity"},"i1_counts":{"const":[4,3,3,4]}}},
         {"properties":{"design":{"const":"final_cut"},"i1_counts":{"const":[4,0,3,4]},"i2_count":{"const":1}}}

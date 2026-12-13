@@ -31,7 +31,15 @@ case "$stage" in
             --model "${MODEL:?Set the path to standalone merged S1}")
     case "$stage" in
       P1) steps=48; [[ $k =~ ^(1|8)$ && $seed =~ ^10[12]$ ]] || exit 2 ;;
-      I1) [[ $k =~ ^(1|8)$ && $seed =~ ^[1-5]$ || $k =~ ^(2|4)$ && $seed =~ ^[123]$ ]] || exit 2 ;;
+      I1) [[ $k =~ ^(1|2|4|8)$ && $seed =~ ^[1-5]$ ]] || exit 2
+          if [[ $k =~ ^(2|4)$ && $seed =~ ^(4|5)$ ]]; then
+              [[ -s $PROTOCOL ]] || exit 2
+              python3 -c 'import json,sys
+from cascade.protocol import check_balanced, content_id
+p=json.load(open(sys.argv[1]))
+check_balanced(p)
+if content_id(p)!=sys.argv[2] or p.get("kind","EXPERIMENT")!="EXPERIMENT": sys.exit(2)' "$PROTOCOL" "$PROTOCOL_ID"
+          fi ;;
       I2) k=8; beta=0.05; [[ $seed =~ ^[12]$ ]] || exit 2 ;;
       R) k=8; extra+=(--repeat); [[ $seed =~ ^[12]$ ]] || exit 2 ;;
     esac ;;
@@ -51,7 +59,9 @@ if [[ $stage == S1 && -z ${WALLTIME:-} && $batch -ge 16 ]]; then
     walltime=06:00:00
     if [[ $batch == 32 ]]; then walltime=09:00:00; fi
 fi
-cmd=(sbatch --no-requeue --parsable --job-name="$name" --time="$walltime"
+restart=(--requeue --open-mode=append)
+if [[ $stage == G0 ]]; then restart=(--no-requeue); fi
+cmd=(sbatch "${restart[@]}" --parsable --job-name="$name" --time="$walltime"
      hpc/gpu.sbatch torchrun --standalone --nproc_per_node=1 -m cascade.train "${args[@]}" "${extra[@]}")
 printf '%q ' "${cmd[@]}"; echo
 [[ ${2:-} == --run ]] || exit 0

@@ -1,0 +1,33 @@
+{
+  "draws": 27788,
+  "hashes": {
+    "filtered": "e607fd8dd450dd38d1a40609bee8603bc455e9e61010f616e2cc8bd92e906351",
+    "filtered.decisions": "a59eb60951f9d9151c2437c99247e3d7b1d9162bfc1dc4a8e8ccea0852556e8a",
+    "filtered.responses": "89210d609dedf4cab895f2dcc78310d6896125c8947dd5e147ef8f2caadbf939",
+    "holdout": "b4ea1efea4420483d60e7d271ea014bd436d06fc2b641bfb05837bd98fbe099c",
+    "train": "446100da41fbda621a96d7f0af82616a00b6b5a4e4cb5bc80d14aaf6a8181172",
+    "validation": "32700af7d4b482f23bcec92ac1dd4719ba1510cad03a167cfd4e4bd4cb5ba3cd"
+  },
+  "holdout": 256,
+  "input_count": 6947,
+  "kept": 1922,
+  "meets_count_gate": false,
+  "model_id": "8922df67227a992c8624e60442f0b455a7a7e5804de384861f931e0d77025b85",
+  "overlap": 0,
+  "pass_counts": {
+    "0": 1214,
+    "1": 552,
+    "2": 566,
+    "3": 804,
+    "4": 3811
+  },
+  "profile": {
+    "batch_seconds": 4711.43230109,
+    "completion_tokens": 21446721,
+    "generate_seconds": 4637.655974379002,
+    "generation_tokens_per_second": 4624.474328946271,
+    "pipeline_prompts_per_second": 1.4744985295432977
+  },
+  "seed": 42,
+  "validation": 200
+}

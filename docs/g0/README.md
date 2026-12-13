@@ -1,5 +1,7 @@
 # G0 evidence
 
+**December 13 UTC.** See the [production record](production.md) for the current S1, B0 and MATH campaign. Earlier allocation limits and launch decisions below describe the closed diagnostic attempts.
+
 **December 12, 07:13 UTC.** The [restricted-node test](node-reuse.md) returned a scheduler estimate outside the protected window. No allocation was requested. The observed release and power transitions do not establish that a queued job can reuse an already booted node.
 
 **December 12, 07:04 UTC.** Access was restored through CPU 74903. The held request [74908](74908-state.txt) could not be released and cost zero. Replacement [74917](74917-state.txt) spent 115 s configuring b-19-85 before requeue. Guard 74915 stopped the retry. No batch step appeared and no GPU work remained in the queue. See the [startup diagnosis](startup-check.md) and [reconciliation instructions](resume.md).

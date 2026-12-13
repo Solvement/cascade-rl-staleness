@@ -208,6 +208,8 @@ class CascadeTrainer(GRPOTrainer):
             )
             for index in range(len(prompt_ids))
         ]
+        if hasattr(self, "record_request_seeds"):
+            self.record_request_seeds([p.seed for p in params])
         torch.cuda.empty_cache()
         device = self.accelerator.device
         free, total = torch.cuda.mem_get_info(device)
@@ -755,7 +757,8 @@ def train_policy(args, tokenizer, device, config, model_source, dataset, reward,
         processing_class=tokenizer,
         run_spec=run_spec,
     )
-    trainer.train(resume_from_checkpoint=str(resume) if resume else None)
+    from cascade.v0_cleanup import train_and_close
+    train_and_close(trainer, resume)
 
 
 if __name__ == "__main__":

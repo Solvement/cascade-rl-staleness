@@ -4,6 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 import json
 import math
+from time import time_ns
 
 from .inputs import require, sha
 from .prediction import KS, SEEDS, BALANCED_SEEDS
@@ -24,6 +25,37 @@ COUNTS = {
 
 def is_balanced(plan):
     return isinstance(plan, dict) and plan.get("design") == "balanced"
+
+
+def balanced_matrix(data, *, protocol=False):
+    """Check the declared matrix independently of observed runs and the digest."""
+    return (
+        is_balanced(data)
+        and data.get("i1_counts") == COUNTS["balanced"]
+        and all(type(n) is int for n in data["i1_counts"])
+        and data.get("i1_seeds") == list(BALANCED_SEEDS)
+        and all(type(s) is int for s in data["i1_seeds"])
+        and all(
+            type(data.get(f)) is int and data[f] == 2 for f in ("i2_count", "r_count")
+        )
+        and all(
+            (not protocol and field not in data)
+            or (type(data.get(field)) is int and data[field] == expected)
+            for field, expected in (
+                ("cut_level", 0),
+                ("i1_seeds_per_k", len(BALANCED_SEEDS)),
+            )
+        )
+    )
+
+
+def archived_matrix(data):
+    return (
+        isinstance(data, dict)
+        and not is_balanced(data)
+        and "i1_seeds" not in data
+        and "i1_seeds_per_k" not in data
+    )
 
 
 def core_keys(plan):
@@ -60,16 +92,12 @@ def schedule(plan):
     )
     if is_balanced(plan):
         require(
-            n == 2
-            and type(plan.get("r_count")) is int
-            and plan["r_count"] == 2
-            and plan.get("i1_seeds") == list(BALANCED_SEEDS)
-            and all(type(s) is int for s in plan["i1_seeds"]),
+            balanced_matrix(plan),
             "balanced design requires five common seeds and two pairs each for R and I2",
         )
     else:
         require(
-            "i1_seeds" not in plan and "r_count" not in plan,
+            archived_matrix(plan) and "r_count" not in plan,
             "balanced grid fields on archived plan",
         )
     require(
@@ -136,10 +164,11 @@ def validate_config(plan, raw):
         require(raw["stage1_id"] == plan["s1_gate_model_id"], "stage1_id mismatch")
 
 
-def validate_protocol(plan, p, digest):
+def validate_protocol(plan, p, digest, *, kind=None):
     """Check the independent producer decision and cell counts against the declared plan."""
     require(
         isinstance(p, dict)
+        and "protocol_id" not in p
         and sha(digest)
         and sha256(
             json.dumps(p, sort_keys=True, separators=(",", ":")).encode()
@@ -147,6 +176,12 @@ def validate_protocol(plan, p, digest):
         == digest,
         "frozen protocol hash mismatch",
     )
+    if "kind" in p:
+        require(
+            p["kind"] in ("SYNTHETIC", "EXPERIMENT")
+            and (kind is None or p["kind"] == kind),
+            "protocol kind differs from export",
+        )
     cut = p.get("cut_level")
     require(
         type(cut) is int
@@ -157,31 +192,36 @@ def validate_protocol(plan, p, digest):
         ),
         "missing G0 cut evidence",
     )
-    design = "standard" if cut < 2 else "capacity" if cut < 4 else "final_cut"
     if is_balanced(plan):
         require(
-            cut == 0
-            and p.get("design") == "balanced"
-            and p.get("i1_seeds") == plan["i1_seeds"]
-            and all(type(s) is int for s in p["i1_seeds"])
-            and all(
-                p.get(field, plan[field]) == plan[field]
-                for field in ("i1_counts", "i2_count", "r_count", "frozen_at_ns")
-            )
-            and p.get("if_cadence") == plan["if_cadence"],
+            balanced_matrix(plan)
+            and balanced_matrix(p, protocol=True)
+            and type(p.get("frozen_at_ns")) is int
+            and type(plan.get("frozen_at_ns")) is int
+            and 0 < p["frozen_at_ns"] == plan["frozen_at_ns"] <= time_ns()
+            and p.get("if_cadence") == plan["if_cadence"]
+            and p["if_cadence"] in ("full", "sparse"),
             "expected balanced producer freeze without cuts",
         )
         design = "balanced"
     else:
-        require(p.get("design") != "balanced", "balanced protocol on archived schedule")
+        design = "standard" if cut < 2 else "capacity" if cut < 4 else "final_cut"
+        require(
+            archived_matrix(p)
+            and ("design" not in p or p["design"] == design)
+            and ("i1_counts" not in p or p["i1_counts"] == plan["i1_counts"]),
+            "conflicting producer protocol on archived schedule",
+        )
     require(
         plan["design"] == design
         and plan["i2_count"] == (2 if cut < 3 else 1)
         and p.get("stage1_id") == plan["s1_gate_model_id"]
-        and p.get("batch") == plan["batch"]
+        and type(p.get("batch")) is int
+        and p["batch"] == plan["batch"]
         and p.get("shared_lr") == plan["learning_rate"]
         and p.get("budget_ok") is True
-        and p.get("grid_pp") == plan["gain_levels_pp"],
+        and p.get("grid_pp") == plan["gain_levels_pp"]
+        and all(type(g) in (int, float) for g in p["grid_pp"]),
         "protocol differs from frozen plan",
     )
     if "if_cadence" in p:
@@ -196,7 +236,8 @@ def validate_protocol(plan, p, digest):
             and type(r.get("seed")) is int
             and r.get("k") in (1, 8)
             and r.get("seed") in (101, 102)
-            and r.get("step") == 48
+            and type(r.get("step")) is int
+            and r["step"] == 48
             and r.get("complete") is True
             and r.get("collapse") is False
             and r.get("lr") == plan["learning_rate"]

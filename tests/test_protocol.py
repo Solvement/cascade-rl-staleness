@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from cascade.protocol import design, p1_gate, validate_stage2
+from cascade.protocol import design, freeze_balanced, p1_gate, validate_stage2
 from cascade.provenance import QWEN, content_id, model_fingerprint
 
 
@@ -27,6 +27,36 @@ def test_pilot_priority_and_frozen_grid():
     assert p1_gate(rows, 1e-5, True)["proposed_lr"] == 5e-6
     with pytest.raises(ValueError):
         p1_gate(rows[:3] + [rows[0]], 1e-5, True)
+
+
+def test_all_five_seeds_requires_explicit_frozen_design(tmp_path):
+    import hashlib
+    from time import time_ns
+    path = tmp_path / "protocol.json"
+    start = time_ns()
+    options = dict(stage1_id="a"*64, batch=8, shared_lr=1e-5, budget_ok=True,
+                   p1=pilot(), if_cadence="full", synthetic=True)
+    digest = freeze_balanced(path, **options)
+    p = json.loads(path.read_bytes())
+    assert start <= p["frozen_at_ns"] <= time_ns()
+    assert digest == hashlib.sha256(path.read_bytes()).hexdigest() == content_id(p)
+    assert p["kind"] == "SYNTHETIC" and "protocol_id" not in p
+    with pytest.raises(FileExistsError):
+        freeze_balanced(path, **options)
+    assert design(p) == {
+        "I1": {1: 5, 2: 5, 4: 5, 8: 5}, "I2": {8: 2}, "R": {8: 2}, "P1": {1: 2, 8: 2}}
+    for cut, n in ((0, 5), (1, 5), (0, 4), (0, "5")):
+        with pytest.raises(ValueError, match="five-seed"):
+            design({"cut_level": cut, "i1_seeds_per_k": n})
+    for key, value in (("cut_level", False), ("design", "standard"), ("i1_counts", [5,3,3,5]),
+                       ("i1_seeds", [True,2,3,4,5]), ("i1_seeds_per_k", 5.0), ("i2_count", 2.0),
+                       ("r_count", True), ("frozen_at_ns", True), ("if_cadence", "other"),
+                       ("protocol_id", digest), ("grid_pp", [1,2,3,4,5])):
+        with pytest.raises(ValueError):
+            design({**p, key: value})
+    for key in ("design", "i1_counts", "i1_seeds", "i1_seeds_per_k", "frozen_at_ns", "if_cadence"):
+        with pytest.raises(ValueError):
+            design({k: v for k, v in p.items() if k != key})
 
 
 def test_capacity_cut_order():
@@ -70,6 +100,26 @@ def test_stage2_fails_closed(stage, tmp_path):
     for key, value in [("steps", 16), ("batch", 32), ("learning_rate", 5e-6), ("protocol_id", "other")]:
         with pytest.raises(ValueError):
             validate_stage2(NS(**{**vars(args), key: value}))
+    if stage == "I1":
+        for k in (2, 4):
+            with pytest.raises(ValueError, match="matrix"):
+                validate_stage2(NS(**{**vars(args), "k": k, "seed": 4}))
+    if stage != "P1":
+        args.protocol = tmp_path / "balanced.json"
+        options = dict(stage1_id=expected, batch=8, shared_lr=1e-5, budget_ok=True,
+                       p1=pilot(), if_cadence="full")
+        args.protocol_id = freeze_balanced(args.protocol, **options)
+        for k in ((1, 2, 4, 8) if stage == "I1" else (8,)):
+            limit = 5 if stage == "I1" else 2
+            for s in range(1, limit+1):
+                assert validate_stage2(NS(**{**vars(args), "k": k, "seed": s}))["design"] == "balanced"
+            for s in (limit+1, True):
+                with pytest.raises(ValueError):
+                    validate_stage2(NS(**{**vars(args), "k": k, "seed": s}))
+        args.protocol = tmp_path / "fixture.json"
+        args.protocol_id = freeze_balanced(args.protocol, synthetic=True, **options)
+        with pytest.raises(ValueError, match="Synthetic protocol"):
+            validate_stage2(args)
     (tmp_path / "model.safetensors").write_bytes(b"drift")
     with pytest.raises(ValueError, match="content ID"):
         validate_stage2(args)

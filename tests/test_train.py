@@ -223,6 +223,59 @@ def load_rows(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
+@pytest.mark.parametrize("boundary", [False, True])
+def test_twin_probes_use_96_step_schedule_and_restore_from_eight(tmp_path, standalone, boundary, monkeypatch):
+    from hpc.resume_probe import ProbeTrainer, state_hash
+    import shutil
+    import random
+    import numpy as np
+
+    def mock_engine(trainer, ids):
+        trainer.record_request_seeds(list(range(100000812, 100000876)))
+        return [SimpleNamespace(token_ids=[1, 2], truncated=False) for _ in ids], 1., {}
+
+    monkeypatch.setattr(CascadeTrainer, "_sample_rollout", mock_engine)
+
+    class Twin(TinyCPUTrainer, ProbeTrainer):
+        def _sample_rollout(self, prompt_ids):
+            if self.state.global_step == 8:
+                def cursor():
+                    return state_hash((self._step, self.state.global_step, self.state.epoch, prompt_ids,
+                                       torch.get_rng_state(), random.getstate(), np.random.get_state()))
+                before = cursor()
+                ProbeTrainer._sample_rollout(self, prompt_ids * 4)
+                assert cursor() == before
+                path = Path(self.args.output_dir)
+                self.pre = json.loads((path/"before-rollout.json").read_bytes())
+                assert self.pre["policy"] == state_hash(self.model.state_dict())
+                assert len(load_rows(path/"requests-9.jsonl")) == 64
+            return super()._sample_rollout(prompt_ids)
+
+    def fixture(path):
+        trainer = make_trainer(path, standalone, seed=100, steps=16, cls=Twin, beta=0.)
+        trainer.run_spec["stage"] = "S1"
+        if not boundary:
+            # Like the production IF dataset, keep step 9 within the same epoch.
+            trainer.train_dataset = trainer.train_dataset.select(list(range(17)) * 2)
+        return trainer
+
+    full = fixture(tmp_path/"first")
+    full.train()
+    dst = tmp_path/"second"
+    shutil.copytree(tmp_path/"first"/"checkpoint-8", dst/"checkpoint-8")
+    for file in (full.metrics_path, full.reward_samples_path):
+        shutil.copyfile(file, dst/file.name)
+    other = fixture(dst)
+    other.train(resume_from_checkpoint=str(dst/"checkpoint-8"))
+    assert full.state.max_steps == other.state.max_steps == 96
+    assert full.state.global_step == other.state.global_step == 16
+    assert full.pre == other.pre
+    assert load_rows(full.reward_samples_path) == load_rows(other.reward_samples_path)
+    differences = {k for k, pair in full.pre["state"].items() if pair["loaded"] != pair["saved"]}
+    # Starting a new DataLoader epoch advances CPU RNG on both paths.
+    assert differences == ({"cpu"} if boundary else set())
+
+
 def rows_for_step(step, field):
     return [value for micro in step["microbatches"] for value in micro[field]]
 

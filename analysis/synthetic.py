@@ -31,6 +31,7 @@ def synthetic_plan(model_id, design="standard", i2=2, cadence="full"):
 def synthetic_protocol(plan):
     """Synthetic P1 cells are declared independently of the generated I1 outcomes."""
     p = dict(
+        kind="SYNTHETIC",
         design="balanced",
         cut_level=0,
         stage1_id=plan["s1_gate_model_id"],
@@ -38,7 +39,12 @@ def synthetic_protocol(plan):
         batch=plan["batch"],
         budget_ok=True,
         i1_seeds=[1, 2, 3, 4, 5],
+        i1_seeds_per_k=5,
+        i1_counts=[5, 5, 5, 5],
+        i2_count=2,
+        r_count=2,
         if_cadence=plan["if_cadence"],
+        frozen_at_ns=plan["frozen_at_ns"],
         grid_pp=plan["gain_levels_pp"].copy(),
         p1=[
             dict(

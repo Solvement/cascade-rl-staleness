@@ -7,10 +7,82 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from .e0 import convert
+from .prediction import BALANCED_SEEDS, KS, compare_domains, h2
 from .records import read
-from .report import analyze
+from .report import analyze, predictions
 from .synthetic import fixture
 from .test_e0 import make, write
+
+
+def leverage_case(d):
+    """SYNTHETIC 20-row loss s + 8 h, h = 1[k=8]. One high-leverage arm."""
+    return {
+        f"I1-k{k}-s{s}": dict(
+            mean_loss=s + 8 * (k == 8),
+            mean_kl=6 - s + 20 * (k == 8),
+            mean_kl_if=s + d * (k == 8),
+        )
+        for k in KS
+        for s in BALANCED_SEEDS
+    }
+
+
+def compare_case(d):
+    return predictions(
+        {"plan": {"design": "balanced"}, "kl_domains": ["math", "if"]},
+        dict(status="available", first=leverage_case(d)),
+        full=True,
+    )
+
+
+class SyntheticHeadToHead(unittest.TestCase):
+    def test_lower_error_cannot_borrow_other_r2(self):
+        a, b, out = compare_case(1)
+        # Var(s)=2, Var(h)=3/16. For x=s+d*h (math is affine in d=-20),
+        # pooled MSE=(d-8)^2/4 * [1 + 3*(2d^2+9)/(9+d^2)^2].
+        self.assertAlmostEqual(a["r2"], 8 / 11)
+        self.assertAlmostEqual(b["r2"], 2 / 5)
+        self.assertAlmostEqual(out["rmse_mean_pp"] ** 2, 70 / 3)
+        self.assertAlmostEqual(out["rmse_math_pp"] ** 2, 196 * (1 + 2427 / 409**2))
+        self.assertAlmostEqual(out["rmse_if_pp"] ** 2, 49 * 133 / 400)
+        self.assertFalse(a["checks"]["beats_training_mean"])
+        self.assertTrue(b["checks"]["beats_training_mean"])
+        opposite = compare_domains(b, a)
+        self.assertEqual(
+            out["rmse_if_minus_math_pp"], -opposite["rmse_if_minus_math_pp"]
+        )
+        for report in (out, opposite):
+            self.assertEqual(report["status"], "available")
+            self.assertIsNone(report["winner"])
+            self.assertEqual(report["decision"], "both_failed")
+            self.assertEqual(report["reason"], "lower RMSE domain R2 below 0.60")
+
+    def test_threshold_equality_and_strict_rmse(self):
+        # R²=(2+1.5d)^2/[14*(2+3d²/16)] equals 3/5 at d=16/9.
+        a, b, out = compare_case(16 / 9)
+        self.assertAlmostEqual(b["r2"], 0.6)
+        self.assertEqual(out["winner"], "if")
+        self.assertEqual(compare_domains(b, a)["winner"], "math")
+        self.assertIsNone(compare_case(16 / 9 - 1e-8)[2]["winner"])
+        self.assertEqual(compare_domains(b, b)["reason"], "RMSE tie")
+        # Positive root above d=8 where the analytic pooled MSE equals 70/3.
+        _, tied, out = compare_case(17.57224255653683)
+        self.assertAlmostEqual(out["rmse_if_pp"], math.sqrt(70 / 3))
+        self.assertTrue(tied["checks"]["r2_at_least_0.60"])
+        self.assertFalse(tied["checks"]["beats_training_mean"])
+        self.assertIsNone(out["winner"])
+        self.assertEqual(out["reason"], "neither beats training mean")
+
+    def test_undefined_or_unpaired(self):
+        a, b, _ = compare_case(1)
+        bad = h2([dict(row, x=0) for row in b["rows"]], seeds=BALANCED_SEEDS)
+        for result in (compare_domains(a, bad), compare_domains(bad, a)):
+            self.assertEqual(result["status"], "unavailable")
+            self.assertIsNone(result["winner"])
+            self.assertIsNone(result["rmse_if_minus_math_pp"])
+        b["leave_k_out"]["folds"][0]["held_out"] = 8
+        with self.assertRaisesRegex(ValueError, "unpaired"):
+            compare_domains(a, b)
 
 
 class SyntheticDomains(unittest.TestCase):

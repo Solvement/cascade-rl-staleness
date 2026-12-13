@@ -10,6 +10,7 @@ from .design import (
     BALANCED,
     CURRENT,
     LEGACY,
+    archived_matrix,
     is_balanced,
     GRID,
     schedule,
@@ -251,7 +252,7 @@ def read_run(key, raw, doc, baseline, base_errors):
         require(
             type(raw.get("started_ns")) is int
             and raw["started_ns"] > plan["frozen_at_ns"],
-            "I1/I2 start precedes freeze",
+            "stage-2 first start must follow freeze",
         )
         require(
             "wall_seconds" in raw
@@ -276,7 +277,8 @@ def read_run(key, raw, doc, baseline, base_errors):
                 and type(event.get("started_ns")) is int
                 and event["started_ns"] >= raw["started_ns"]
                 and all(
-                    event.get(f) == raw[f] for f in ("model_id", "seed", "stage", "k")
+                    type(event.get(f)) is type(raw[f]) and event[f] == raw[f]
+                    for f in ("model_id", "seed", "stage", "k")
                 ),
                 "execution record mismatch",
             )
@@ -304,7 +306,9 @@ def read_run(key, raw, doc, baseline, base_errors):
         for row in observed:
             update = updates[row["step"]]
             require(
-                all(
+                type(row.get("seed")) is int
+                and type(row.get("k")) is int
+                and all(
                     row.get(f) == raw.get(f)
                     for f in ("model_id", "stage", "k", "seed", "beta")
                 )
@@ -439,13 +443,16 @@ def read(doc):
         validate_merge(doc.get("merge"), doc["s1_id"])
         if balanced or "protocol_id" in doc or "stage2_protocol" in doc:
             validate_protocol(
-                doc["plan"], doc.get("stage2_protocol"), doc.get("protocol_id")
+                doc["plan"],
+                doc.get("stage2_protocol"),
+                doc.get("protocol_id"),
+                kind=doc["kind"],
             )
     else:
         require(
             "plan" not in doc
             and "merge" not in doc
-            and not is_balanced(doc.get("stage2_protocol")),
+            and archived_matrix(doc.get("stage2_protocol", {})),
             "legacy schema cannot contain frozen plan",
         )
         grid = GRID

@@ -169,15 +169,21 @@ def compare_domains(primary, secondary):
         r["status"] not in ("supported", "not_supported") for r in (primary, secondary)
     ):
         return dict(comparison, reason="inconclusive domain fit")
-    a, b = (r["leave_k_out"] for r in (primary, secondary))
-    if [(r["id"], r["k"], r["seed"], r["y"]) for r in primary["rows"]] != [
-        (r["id"], r["k"], r["seed"], r["y"]) for r in secondary["rows"]
-    ] or any(
-        (i["test"], i["train"], i["predicted"]["mean"])
-        != (j["test"], j["train"], j["predicted"]["mean"])
-        for i, j in zip(a["folds"], b["folds"], strict=True)
-    ):
+
+    def pairing(result):
+        cv = result["leave_k_out"]
+        return (
+            [(r["id"], r["k"], r["seed"], r["y"]) for r in result["rows"]],
+            [
+                (f["held_out"], f["test"], f["train"], f["predicted"]["mean"])
+                for f in cv["folds"]
+            ],
+            cv["rmse"]["mean"],
+        )
+
+    if pairing(primary) != pairing(secondary):
         raise ValueError("unpaired KL comparison")
+    a, b = (r["leave_k_out"] for r in (primary, secondary))
     x, y = a["rmse"]["kl"], b["rmse"]["kl"]
     comparison.update(
         status="available",
@@ -186,11 +192,18 @@ def compare_domains(primary, secondary):
         rmse_if_minus_math_pp=y - x,
         rmse_mean_pp=a["rmse"]["mean"],
     )
-    if not any(r["checks"]["r2_at_least_0.60"] for r in (primary, secondary)):
-        return dict(comparison, decision="both_failed", reason="both R2 below 0.60")
     if math.isclose(x, y, rel_tol=ROUND_OFF):
         return dict(comparison, decision="both_failed", reason="RMSE tie")
-    best, domain = (primary, "math") if x < y else (secondary, "if")
+    best, other, domain = (
+        (primary, secondary, "math") if x < y else (secondary, primary, "if")
+    )
+    if not best["checks"]["r2_at_least_0.60"]:
+        reason = (
+            "lower RMSE domain R2 below 0.60"
+            if other["checks"]["r2_at_least_0.60"]
+            else "both R2 below 0.60"
+        )
+        return dict(comparison, decision="both_failed", reason=reason)
     if not best["checks"]["beats_training_mean"]:
         return dict(
             comparison, decision="both_failed", reason="neither beats training mean"

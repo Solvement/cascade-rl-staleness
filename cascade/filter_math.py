@@ -80,6 +80,11 @@ def _initialize(db, identity, input_sha256, output):
             "(start INTEGER PRIMARY KEY, prompts INTEGER NOT NULL, tokens INTEGER NOT NULL, "
             "generate_seconds REAL NOT NULL, batch_seconds REAL NOT NULL)"
         )
+        db.execute("CREATE TABLE IF NOT EXISTS responses "
+                   "(position INTEGER PRIMARY KEY, completions TEXT NOT NULL)")
+        if db.execute("SELECT COUNT(*) FROM responses").fetchone() != db.execute(
+                "SELECT COUNT(*) FROM decisions").fetchone():
+            raise ValueError("Missing original responses for committed filter rows")
 
 
 def _grade_batch(engine, batch, ids, *, max_new_tokens, seed):
@@ -99,7 +104,10 @@ def _grade_batch(engine, batch, ids, *, max_new_tokens, seed):
         if any(reward not in (0.0, 1.0) for reward in rewards):
             raise ValueError("Math filter expects binary rewards")
         decisions.append((json.dumps(rewards), int(sum(rewards)), sum(len(out.token_ids) for out in samples)))
-    return decisions, generate_seconds
+    return decisions, generate_seconds, [
+        json.dumps([out.text for out in sorted(req.outputs, key=lambda out: out.index)], ensure_ascii=False)
+        for req in generated
+    ]
 
 
 def _publish(db, output, rows, ids, identity, input_sha256, requested):
@@ -123,7 +131,18 @@ def _publish(db, output, rows, ids, identity, input_sha256, requested):
 
     _write_rows(output, (rows[entry["input_line"] - 1] for entry in decisions if entry["keep"]))
     _write_rows(output.with_suffix(".decisions.jsonl"), decisions)
+    def audit():
+        for index, (position, texts) in enumerate(db.execute("SELECT * FROM responses ORDER BY position")):
+            if index != position:
+                raise ValueError("Wrong response position")
+            for sample, (text, reward) in enumerate(zip(
+                    json.loads(texts), decisions[index]["rewards"], strict=True)):
+                yield dict(group_id=index, prompt_id=ids[index], sample=sample, **rows[index],
+                           completion=text, reward=reward, seed=_seed(identity["seed"], ids[index]))
+    evidence = output.with_suffix(".responses.jsonl")
+    _write_rows(evidence, audit())
     summary = {
+        "responses_sha256": _digest(evidence),
         "input_sha256": input_sha256,
         "output_sha256": _digest(output),
         "settings": identity,
@@ -169,7 +188,7 @@ def filter_rows(data, output, identity, make_engine, *, limit, batch_size):
                 if engine is None:
                     engine = make_engine()
                 started = perf_counter()
-                decisions, generate_seconds = _grade_batch(
+                decisions, generate_seconds, responses = _grade_batch(
                     engine, rows[start:stop], ids[start:stop],
                     max_new_tokens=identity["max_new_tokens"], seed=identity["seed"],
                 )
@@ -178,6 +197,7 @@ def filter_rows(data, output, identity, make_engine, *, limit, batch_size):
                     "INSERT INTO decisions VALUES (?, ?, ?, ?, ?)",
                     ((i, ids[i], *decision) for i, decision in enumerate(decisions, start)),
                 )
+                db.executemany("INSERT INTO responses VALUES (?, ?)", enumerate(responses, start))
                 db.execute(
                     "INSERT INTO batches VALUES (?, ?, ?, ?, ?)",
                     (start, stop - start, tokens, generate_seconds, perf_counter() - started),
@@ -220,6 +240,9 @@ def main():
         "enable_thinking": False,
         "seed": args.seed,
     }
+    from .provenance import QWEN, require_pinned_source
+    require_pinned_source(model, identity["model_files_sha256"])
+    identity["model_revision"] = QWEN["revision"]
 
     def make_engine():
         return VLLM(model, None, max_model_len=args.max_model_len,

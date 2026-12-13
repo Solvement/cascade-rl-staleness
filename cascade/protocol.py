@@ -3,6 +3,8 @@
 No scheduler, optimizer, model download or sweep entry points live here.
 """
 import json
+import re
+from time import time_ns
 from decimal import Decimal, ROUND_FLOOR
 
 from cascade.provenance import content_id, model_fingerprint, require_stage1
@@ -10,6 +12,8 @@ from cascade.provenance import content_id, model_fingerprint, require_stage1
 STAGE2 = ("P1", "I1", "I2", "R")
 CUTS = ("R", "endpoints_5_to_4", "I2_second_pair", "k2", "B0_sampled")
 INITIAL_LR = 1e-5
+BALANCED = {"design": "balanced", "cut_level": 0, "i1_seeds": [1, 2, 3, 4, 5],
+            "i1_seeds_per_k": 5, "i1_counts": [5, 5, 5, 5], "i2_count": 2, "r_count": 2}
 
 
 def check(valid, reason):
@@ -20,6 +24,7 @@ def check(valid, reason):
 def p1_gate(runs, lr, budget_ok):
     """Summarize the four predeclared P1 cells. No settings are changed."""
     check(lr in (5e-6, INITIAL_LR, 2e-5), "Unexpected shared LR")
+    check(all(type(r["seed"]) is int and type(r["k"]) is int for r in runs), "Noninteger P1 cell")
     cells = {(r["k"], r["seed"]): r for r in runs}
     check(len(cells) == len(runs) == 4 and
           set(cells) == {(k, s) for k in (1, 8) for s in (101, 102)}, "Require four unique P1 cells")
@@ -40,10 +45,51 @@ def p1_gate(runs, lr, budget_ok):
             "grid_pp": [float(bound * i / 5) for i in range(1, 6)]}
 
 
+def check_balanced(p):
+    # Compare canonical JSON to distinguish booleans and floats from integer counts.
+    check(content_id({key: p.get(key) for key in BALANCED}) == content_id(BALANCED),
+          "Require the full five-seed balanced design")
+    check("protocol_id" not in p and p.get("if_cadence") in ("full", "sparse")
+          and type(p.get("frozen_at_ns")) is int and 0 < p["frozen_at_ns"] <= time_ns(),
+          "Invalid protocol identity, cadence or freeze timestamp")
+    check(re.fullmatch("[0-9a-f]{64}", p["stage1_id"]) and type(p["batch"]) is int
+          and p["batch"] in (8, 16) and p["budget_ok"] is True, "Invalid stage 1, batch or budget")
+    check(all(type(r["gain_pp"]) in (int, float) and -100 <= r["gain_pp"] <= 100
+              and type(r["step"]) is int for r in p["p1"]), "Invalid P1 row")
+    if p["shared_lr"] != INITIAL_LR:
+        check(p1_gate(p["initial_p1"], INITIAL_LR, True).get("proposed_lr") == p["shared_lr"],
+              "Unapproved P1 shared LR")
+    gate = p1_gate(p["p1"], p["shared_lr"], p["budget_ok"])
+    check(gate["action"] == "eligible_for_review" and gate["grid_pp"] == p["grid_pp"],
+          "Failed P1 or inconsistent grid")
+
+
+def freeze_balanced(path, *, stage1_id, batch, shared_lr, budget_ok, p1, if_cadence,
+                    initial_p1=None, synthetic=False):
+    """Write once after G1. Keep the ID external so every protocol field is hashed."""
+    gate = p1_gate(p1, shared_lr, budget_ok)
+    check(gate["action"] == "eligible_for_review", "Cannot freeze before G1")
+    p = dict(BALANCED, stage1_id=stage1_id, batch=batch, shared_lr=shared_lr, budget_ok=budget_ok,
+             p1=p1, grid_pp=gate["grid_pp"], if_cadence=if_cadence)
+    if initial_p1 is not None:
+        p["initial_p1"] = initial_p1
+    if synthetic:
+        p["kind"] = "SYNTHETIC"
+    p["frozen_at_ns"] = time_ns()
+    check_balanced(p)
+    payload = json.dumps(p, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    with path.open("xb") as out:
+        out.write(payload.encode())
+    return content_id(p)
+
+
 def design(protocol):
     """Only G0/S1 capacity evidence may reduce the number of pairs."""
     cut = protocol["cut_level"]
     check(type(cut) is int and 0 <= cut <= len(CUTS), "Invalid cut level")
+    if protocol.get("design") == "balanced" or "i1_seeds_per_k" in protocol or "i1_seeds" in protocol:
+        check_balanced(protocol)
+        return {"I1": {k: 5 for k in (1, 2, 4, 8)}, "I2": {8: 2}, "R": {8: 2}, "P1": {1: 2, 8: 2}}
     if cut >= 2:
         check(protocol.get("five_pairs_miss_dec18") is True and protocol.get("capacity_evidence"),
               "Require measured timing and concurrency before dropping the fifth pair")
@@ -60,6 +106,11 @@ def validate_stage2(args, fingerprint=None):
     require_stage1(args.model, args.stage1_id, fingerprint=fingerprint)
     check(args.protocol and args.protocol_id, "Require an independently frozen protocol and ID")
     p = json.loads(args.protocol.read_text(encoding="utf-8"))
+    check(p.get("kind", "EXPERIMENT") == "EXPERIMENT", "Synthetic protocol cannot train")
+    if p.get("design") == "balanced":
+        check(args.stage != "P1" and type(p.get("frozen_at_ns")) is int and p["frozen_at_ns"] < time_ns(),
+              "Only downstream runs may use an earlier balanced freeze")
+    check(type(args.k) is int and type(args.seed) is int, "Noninteger training cell")
     check(content_id(p) == args.protocol_id and p["stage1_id"] == args.stage1_id, "Protocol ID mismatch")
     check(p["batch"] == args.batch and args.batch in (8, 16), "Stage-2 b must be frozen at 8 or 16")
     check(args.learning_rate == p["shared_lr"], "One common learning rate required")

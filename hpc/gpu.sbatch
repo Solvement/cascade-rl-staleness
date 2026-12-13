@@ -25,7 +25,7 @@ fi
 printf 'Command: %q ' "$1"; printf '%q ' "${@:2}"; echo
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu --format=csv,noheader,nounits \
-    -l 1 > "logs/$SLURM_JOB_ID.gpu.csv" &
+    -l 1 >> "logs/$SLURM_JOB_ID.gpu.csv" &
 monitor=$!
 trap 'kill "$monitor" 2>/dev/null || true' EXIT
 export OMP_NUM_THREADS=4 VLLM_NO_USAGE_STATS=1

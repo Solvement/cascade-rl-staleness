@@ -9,6 +9,7 @@ From the repository root, use Python 3.10+ with NumPy 1.22+ and SciPy on CPU. Ve
 ```powershell
 python -m unittest discover -s analysis -t . -v
 python -m analysis.verify_e0
+python -m analysis.verify_balanced
 python -m analysis --emit-fixture balanced --output "$env:TEMP/SYNTHETIC-balanced-input.json"
 python -m analysis --synthetic-input "$env:TEMP/SYNTHETIC-balanced-input.json" --output "$env:TEMP/SYNTHETIC-balanced-report.json"
 python -m analysis.figure --report "$env:TEMP/SYNTHETIC-balanced-report.json" --output "$env:TEMP/SYNTHETIC-balanced.png"
@@ -34,9 +35,42 @@ The input schema is `cascade-balanced-1` and the output schema is `cascade-repor
 | I2 | k 8, seeds 1–2, beta 0.05 | Same-seed paired changes against I1 k 8, descriptive only. |
 | R | Producer k 8, seeds 1–2, beta 0, `repeat=true` | `R.fixed["1"]` and `R.fixed["8"]` give R minus I1 at the same steps. Reuse and fresh coverage change together. |
 
-The balanced export needs `stage2_protocol` and its `protocol_id` on the root, plus the same ID, `reference_model_id` and boolean `repeat` on every submitted run. For E0 conversion supply the corresponding `protocol` file and `protocol_id` in the manifest. Alongside the P1 evidence, the hash-bound freeze explicitly declares `design="balanced"`, `i1_seeds=[1,2,3,4,5]`, `if_cadence` and `cut_level=0`. The converter expects training `run.json` protocol 2.2 and the existing `cascade-train-v2.1` update format. R rotates through reuse numbers 1–8, with the original generation step shared across each cycle. I1 and I2 require reuse 1. Their measurements cannot fill R cells or vice versa.
+The balanced export needs `stage2_protocol` and its `protocol_id` on the root, plus the same ID, `reference_model_id` and boolean `repeat` on every submitted run. For E0 conversion supply the corresponding `protocol` file and `protocol_id` in the manifest. The converter expects training `run.json` protocol 2.2 and the existing `cascade-train-v2.1` update format. R rotates through reuse numbers 1–8, with the original generation step shared across each cycle. I1 and I2 require reuse 1. Their measurements cannot fill R cells or vice versa.
 
-**Evidence boundary.** `python -m analysis.verify_e0` retains the archived pin below. The training writer inspected at `acc6fc6` emits protocol IDs, reference IDs and side counts. Its protocol validator still declares 5/3/3/5 at cut level 0. That freeze cannot establish a balanced run. The new interface is covered by CPU fixtures, including disposable formal-format failure records. Live verification still needs the matching producer freeze and real S1, P1, I1, I2 and R artifacts.
+### Producer freeze after G1
+
+The balanced `stage2_protocol` must contain every field in this table. The reader checks the matrix independently against the predeclared plan, including when the ID has been recomputed.
+
+| Fields | Required evidence |
+| --- | --- |
+| `design`, `cut_level` | Exactly `"balanced"` and integer `0` |
+| `i1_seeds`, `i1_seeds_per_k`, `i1_counts` | Exactly `[1,2,3,4,5]`, `5`, `[5,5,5,5]` in k order 1, 2, 4, 8 |
+| `i2_count`, `r_count` | Both `2` |
+| `if_cadence`, `frozen_at_ns` | `"full"` or `"sparse"` and the original positive Unix nanosecond timestamp, both identical to the plan |
+| `stage1_id`, `batch`, `shared_lr`, `budget_ok` | Reloaded S1 ID, common batch and rate from the plan, and boolean true |
+| `p1`, `grid_pp` | Original four P1 records, k 1 and 8 crossed with seeds 101 and 102. Each has `k`, `seed`, `lr`, `step=48`, `complete=true`, `collapse=false` and `gain_pp`. The five levels must agree with the two means and the plan. |
+
+Store integer fields as JSON integers. The runtime rejects booleans and values like `5.0` even when a schema validator treats an integral float as an integer. The protocol file contains no `protocol_id` field. Compute the external ID over the entire decoded object `p`, including any extra metadata such as `initial_p1` and the SYNTHETIC marker.
+
+```python
+protocol_id = hashlib.sha256(
+    json.dumps(p, sort_keys=True, separators=(",", ":")).encode("utf-8")
+).hexdigest()
+```
+
+Use the timestamp produced at the actual freeze. Do not infer one from file metadata or the first run. Conversion checks that it is no later than the current time and strictly precedes the earliest attempt of every submitted I1, I2 and R cell, including failed attempts before a resume. Retain the original protocol, its separately archived ID, P1 evidence and attempt history. Internal consistency cannot authenticate a rewritten archive. The tiny clocks in deterministic CLI fixtures are SYNTHETIC only.
+
+An explicit protocol `kind` must match the envelope. Both `--e0` and `--experiment-input` reject a SYNTHETIC freeze in an EXPERIMENT envelope. Archived unmarked cut level 0 still means 5/3/3/5 with its archived plan. Neither the trainer version nor cut level 0 can upgrade that freeze. A partial five-seed marker is invalid in either design. Use the original revision to replay any earlier incomplete synthetic freeze without altering it.
+
+### SYNTHETIC protocol regression
+
+`python -m analysis.verify_balanced` reads pinned local Git objects from `8bb91201db28af5783eaafeb9a6e6caa647a71df` and runs the hash-checked Python freeze writer in an isolated temporary directory. The [saved SYNTHETIC verification](../analysis/examples/SYNTHETIC-protocol-verification.json) records the independent digest of `docs/g0/SYNTHETIC-protocol.json`, which matches the producer ID `29fb7c1bbe74f6acdb39619f01a76b5425f400e145f43d5bf5870b5a59a40d0c`. Its freeze time is `1797127924781568100`. The four P1 gains give arm means 6.4 and 7.1 pp and levels 1.28, 2.56, 3.84, 5.12 and 6.4 pp. Writing the same records again yielded a fresh time and ID. The checker retains the original P1 array and verifies the clock range of the new write.
+
+Each freeze passed eight separate simulated crash cases through conversion, reading and reporting. They cover k 2 and 4 with seeds 4 and 5 plus R and I2 with seeds 1 and 2. Each case preserves one failed cell and 23 missing cells. Matched inference remains unavailable. Formal relabeling failed for both freezes.
+
+The full CPU suite passed 82 tests, including deletion and mutation of each required field, rehashed inconsistencies, the first-attempt check and the paired comparison below. All six cases from `8bb9120:tests/test_balanced_exchange.py` also passed in an isolated extraction with `CASCADE_ANALYSIS_ROOT` pointing at this checkout. The full 24-cell fixture passed the schema. Compared with `68bf0b7`, the archived `v22`, `dual` and `kl` demo reports were byte-identical. Only `protocol_id` changed in the balanced demo report.
+
+**Evidence boundary.** `python -m analysis.verify_e0` retains its separate archived pin below. These CPU checks use synthetic Stage-2 records. Real analysis still requires the merged S1, dual-domain bank and scores, four P1 records, original freeze and the 20 I1, two I2 and two R run archives.
 
 ## Archived static report prototype
 
@@ -99,7 +133,9 @@ Use `if_cadence: "full"` by default. When the IF timing gate triggers, declare `
 
 Formal `EXPERIMENT` conversion requires evaluation, KL and reference `formal=true`. Evaluation and KL step numbers must equal each other and the manifest step. The bank has a fixed `responses_sha256`, `token_sha256` and `sources_sha256` for both holdouts. Source hashes must equal the pinned producer's `hpc/data.sha256`. Each evaluation preserves `eval_evidence` and each KL score preserves `kl_evidence` so the normalized reader can recheck steps, identities and scope. Scope `dual` requires both domains. Scope `i1_savings` requires the approved sparse I1 path, math alone and a valid savings decision hash, stable within run. Diagnostic scope fails. Actual response and token bytes are verified by the producer. This offline interface checks the hashes in the records.
 
-`H2_if` repeats the same regressions on the same targets and fold IDs. `H2_comparison.rmse_if_minus_math_pp` subtracts the pooled math leave-k-out KL-only RMSE from the corresponding IF error. Negative values indicate smaller IF error. A winner needs strictly lower error and a win against the common training-mean baseline. If neither R² reaches 0.60, the errors tie, or neither beats the mean, `decision` is `both_failed` with no winner. Undefined fits leave the comparison unavailable. Math remains primary throughout. Unavailable comparisons have a null difference. In the **SYNTHETIC** check `python -m analysis --demo dual`, the signed difference is −1.487957 pp, matching −√(20/9) × 540/541. Swapping the predictors reverses its sign.
+`H2_if` repeats the same regressions on the same targets and fold IDs. `H2_comparison.rmse_if_minus_math_pp` subtracts the pooled math leave-k-out KL-only RMSE from the corresponding IF error. Negative values indicate smaller IF error. The lower-error domain must itself reach in-sample R² ≥ 0.60 and strictly beat the paired training-fold mean baseline. If it fails either test or the domains tie, `decision` is `both_failed` and `winner` is null. The signed difference remains available. Undefined fits leave the comparison unavailable with a null difference. Math remains primary. The separate H2 support checks below retain the log₂(k) improvement criterion.
+
+**SYNTHETIC regression for review `dbe40de`.** Run `python -m unittest analysis.test_domains.SyntheticHeadToHead -v`. For seed s and h = 1[k = 8], use loss s + 8h, math predictor 6 − s + 20h and IF predictor s + h. Across 20 rows, expected and observed R² are 8/11 and 2/5. Pooled leave-k-out RMSE is 14.101194 pp for math, 4.036397 pp for IF and √(70/3) = 4.830459 pp for the mean. At `68bf0b7` IF won using math's R². Corrected output reports `both_failed` in either order. Replacing the IF predictor by s + (16/9)h gives R² = 0.60 and a winning RMSE of 3.561940 pp. A tie with the mean or the other domain has no winner. For the archived **SYNTHETIC** check `python -m analysis --demo dual`, the signed difference is −1.487957 pp, matching −√(20/9) × 540/541.
 
 ## E0 log conversion and diagnostics
 
@@ -128,7 +164,7 @@ Use `python -m analysis --e0 manifest.json --output export.json` for joined data
 }
 ```
 
-1. Package `run.json` and `metrics.jsonl` in each training directory. Use explicit I1, I2 or R stage. Require protocol 2.2 for the balanced design, 2.1 for archived conversions, math and an adapter. I1 and I2 use disjoint rollout batches. The converter recomputes the model ID from the recorded fingerprint, checks the training data digest and batch across arms, and joins each `cascade-train-v2.1` row to its run metadata. It checks reward count = 8 × batch, integral reward sum, mean reward, generation policy step, lag, reuse and bias correction. It preserves logged trainer `loss` and `dapo_loss` separately in `training_audit`. Only benchmark decisions enter IF loss. Training `kl_sum` never enters H2.
+1. Package `run.json` and `metrics.jsonl` in each training directory. Use explicit I1, I2 or R stage, math and an adapter. Require trainer protocol 2.2 for the balanced design. Archived conversions accept 2.1 or a consistent set of 2.2 runs bound by ID to the matching archived protocol and plan. I1 and I2 use disjoint rollout batches. The converter recomputes the model ID from the recorded fingerprint, checks the training data digest and batch across arms, and joins each `cascade-train-v2.1` row to its run metadata. It checks reward count = 8 × batch, integral reward sum, mean reward, generation policy step, lag, reuse and bias correction. It preserves logged trainer `loss` and `dapo_loss` separately in `training_audit`. Only benchmark decisions enter IF loss. Training `kl_sum` never enters H2.
 2. Supply `cascade-eval-v2.1` `summary.json` and `traces.jsonl` under each evaluation directory, including S1. The reader joins unique MATH IDs and decimal IFEval keys across all checkpoints, checks strict prompt booleans against instruction decisions, and reconciles counts, fractional accuracy, dataset hashes and greedy settings. No predictions are generated from panel averages. Other known benchmarks are ignored.
 3. Supply `cascade-kl-v2.1` `summary.json` under each KL directory. Use one v3 bank with 256 prompts × 4 responses per domain. Each domain retains its own fixed active-token count. Supply both measured no-adapter S1 identity scores. Check both the per-response and per-active-token means against each nats sum. Evaluation and KL must agree on the model ID, adapter ID and checkpoint path ending in `checkpoint-{step}`. S1 requires explicit null adapter paths and IDs. I2 and R may omit forward KL altogether.
 4. For an export with schema `cascade-balanced-1` or `cascade-v2.2-1`, run `python -m analysis --synthetic-input export.json` for labeled test data or `--experiment-input` for a separately stored `EXPERIMENT` manifest. Explicitly failed runs can retain partial trajectories. Entirely absent arms appear in `missing_arms`. Missing required evidence for a submitted record produces `cascade-e0-partial-1`, a list of issues and **exit 1**. The analysis reader refuses that schema. Malformed data or contradictory joins produce **exit 2**. Never relabel partial data to bypass validation.

@@ -1,5 +1,27 @@
 # Burst GPU ledger
 
+## Production, December 13 UTC
+
+The [e297 production launch](../g0/production.md) uses the remaining course allowance. Previous short-window ceilings applied only to the earlier diagnostics. At 01:50 the association showed 865 raw GPU-min out of 18,000 and TRESRunMins 23. The raw balance was 17,135 min, or 17,112 min if reserving the latter separately. CPU portal 76337 and B0 weight preparation 76344 each request zero GPUs. Track duplicate allocation rows since December 13 for this user only. Exclude steps from the expense sum and report chargeable configurations separately from actual execution.
+
+| Job | Submission UTC | Limit | Work and first observations |
+|---|---|---|---|
+| 76343 | 01:53:24 | 10 h | S1, 78 + 119 + 78 s before successful batch at 02:06:29 on b-19-35 |
+| 76348 | 01:58:32 | 8 h | Original Qwen3 four-draw MATH filter, 78 + 108 s before successful batch 02:08:29–03:28:58 on b-19-13. COMPLETED 0:0, 4,829 s + 186 s = 5,015 s. Only 1,922 eligible. |
+| 76368 | 02:14:50 | 20 h | Four-stage B0 entered batch at 02:17:29 on b-19-21, greedy then sampled. Weight preparation 76344 completed after 1,182 CPU-job seconds. |
+| 76421 | 02:41:58 | 2 h | b-19-4 configuration requeued at 52 s. b-19-8 ran 02:50:31–03:02:10, 699 s, FAILED 1:0 after checkpoint 16. Total 751 s. No evaluation started. |
+| 76450 | 03:03:10 | 2 h | Original Qwen3 strict IFEval only. b-19-33, 03:05:01–03:09:00, COMPLETED 0:0, 239 s. |
+| 76456 | 03:12:21 | 3 h | v0-e298572, b-19-8 03:13:32–03:25:33. FAILED 1:0, 721 s before first step-9 sample. No separate single-update request. |
+| 76486 | 03:32:20 | 3 h | Isolated corrected prefix comparison in v0-36cf2c6. One GPU and serial processes. |
+
+[Closed allocations as of 03:30](../g0/closed-0330.psv) total 6,726 s (112.10 min) across 76348, 76421, 76450 and 76456, excluding step rows. Two ongoing runs are outside that subtotal. The course balance was 16,865 min with TRESRunMins 1,669. Portal 76416 was cancelled by UID 0 at 03:21:02, actual cause unknown. After the portal and personal queue showed no other interactive request, zero-GPU 76476 started at 03:29:01.
+
+The first CPU portal, 76337, was cancelled by UID 0 after 1,923 s. The cause was not recorded. After confirming no other interactive job was present, the replacement zero-GPU portal 76416 started at 02:40:30 on b-10-1. At 02:41:34 the raw association balance was 17,043 GPU-min and TRESRunMins was 2,218. Three independent GPU jobs were then running. Four GPU batches were simultaneously executing at 02:54. At 03:10 the raw balance was 16,936 of 18,000 min and TRESRunMins was 2,128. The two closed requests 76421 and 76450 together used 990 s (16.5 A100-min) on the allocation-row basis. Do not count their matching batch or extern steps again.
+
+At 02:15:09 the five terminal provisioning records accounted for 461 s (7 min 41 s). Three in-flight parent rows then showed 520, 400 and 17 s respectively. The third was still configuring. A live allocation clock can reset on entry to batch. Use the terminal duplicate-aware allocation rows for the final ledger.
+
+## Historical diagnostic ledger
+
 NYU Cloud Bursting, account `cs_gy_6923-2026fa`, 2026-12-11. All times in UTC.
 
 The initial query in Jupyter CPU job 74125 produced 84 historical A100 allocations totalling 39,447 s = 657.45 min. A later cross-check revealed two sources of accounting differences.

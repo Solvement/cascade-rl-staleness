@@ -1,7 +1,8 @@
-# Project3 plan v2.2: the retention cost of rollout staleness in cascaded RL
+# Project3 plan v2.3: the retention cost of rollout staleness in cascaded RL
 
-Status: v2.2, 2026-12-12. Canonical spec. Freeze before P1 launch. Due 2026-12-22 23:59 (8-page report + reproducible repo).
-Merges, later winning: PLAN v2 (f5f43d8) < PLAN v2.1 (`history/PLAN-v2.1.md`) < launch contract (`history/launch-contract.md`) < v2.2 amendment (`history/plan-v2.2-amendment.md`) as modified by the Google review (`../reviews/plan-v2.2-review.md`, 890f9ca) < research-lead decisions P1-P7 on the Codex cross-review (`history/xreview-decisions.md`; `../reviews/REVIEW-codex.md`, report-draft b7e3742). No empirical outcome is claimed. G0 is open.
+Status: v2.3, 2026-12-12. Canonical spec. Freeze before P1 launch. Due 2026-12-22 23:59 (8-page report + reproducible repo).
+v2.3 is an owner-approved amendment (2026-12-12) of v2.2 (`history/PLAN-v2.2.md`). Amended text is marked **[v2.3 amendment]**. Pre-registered v2.2 text is kept where it records what was pre-registered.
+v2.2 merges, later winning: PLAN v2 (f5f43d8) < PLAN v2.1 (`history/PLAN-v2.1.md`) < launch contract (`history/launch-contract.md`) < v2.2 amendment (`history/plan-v2.2-amendment.md`) as modified by the Google review (`../reviews/plan-v2.2-review.md`, 890f9ca) < research-lead decisions P1-P7 on the Codex cross-review (`history/xreview-decisions.md`; `../reviews/REVIEW-codex.md`, report-draft b7e3742). No empirical outcome is claimed. G0 is open. **[v2.3 amendment]** The G0 MATH-filter outcome is recorded (§2.2 Data, §5.2): the pre-registered gate failed.
 Background: `docs/research/`. Changes: `docs/plan/CHANGELOG.md`.
 
 ## Superseded documents
@@ -10,6 +11,7 @@ This file replaces all of the following. Where any of them disagrees with this f
 
 | Document | Location | Status |
 |---|---|---|
+| PLAN v2.2 | `docs/plan/history/PLAN-v2.2.md` (main 9c8c4f2) | Superseded by the v2.3 amendment |
 | PLAN v2 | `docs/plan/PLAN.md` at f5f43d8 | Superseded |
 | Protocol amendment v2.1 | `docs/plan/history/PLAN-v2.1.md` (review-plan-rl d197fb2) | Superseded |
 | Launch decisions | `docs/plan/history/launch-contract.md` (cascade-analysis 4f16661) | Superseded |
@@ -18,7 +20,15 @@ This file replaces all of the following. Where any of them disagrees with this f
 | Codex cross-review | `docs/reviews/REVIEW-codex.md` (report-draft b7e3742) | C2, HIGH-1..6, M6, M7 applied via P1-P7; C1, HIGH-4, M1-M5, M8, L1-L2 are report work (P8) |
 | Research-lead decisions on the Codex review | `docs/plan/history/xreview-decisions.md` | Applied (P1-P7); P8 report-only |
 
-## Changes from v2.1
+## Changes in v2.3 (amendment, 2026-12-12, owner-approved)
+
+These win over the v2.2 list below where they conflict.
+1. **MATH pool (A).** The pre-registered G0 gate (>= 3,000 eligible) failed: 1,922 eligible. Reason for the amendment: the owner chose to proceed with the eligible pool instead of re-filtering or expanding it. b_S2 = 8 is frozen. Each 144-update run draws 1,152 prompts without replacement (§2.2, §5.2).
+2. **Balanced I1 (B).** Reason: the owner authorized the remaining course compute, quality first. I1 = k in {1, 2, 4, 8} x seeds 1-5 = 20 runs. H2 core = all 20 runs. The trend uses all four k with 5 seeds each (§4.2, §4.3, §5.1).
+3. **No compute-saving reductions (B).** The n = 4 fallback and the small A100-h caps that only saved compute are removed. Safety items stay: provisioning-failure breaker, checkpoints every 8 updates, 6 h job caps (§3, §6, §7).
+4. **Quality bar (C).** The target is a result publishable at a top venue (§1).
+
+## Changes from v2.1 (v2.2; superseded where v2.3 conflicts)
 
 1. One canonical spec (D1). Commit to main before P1 launch, not before S1. Protocol-code parity gate added before I1 analysis (§5, G2).
 2. H1 is a two-sided estimate (D2). Seed-level CI is paired t only. Classification, sign and trend as amended by P2, P3 and P5 (item 9).
@@ -44,6 +54,8 @@ Nemotron-Cascade (NeurIPS 2026 Best Paper) trains one policy through domain stag
 
 **Q.** In a two-stage cascade (stage 1: instruction following, stage 2: math), how does policy staleness k change forgetting of the stage-1 skill at matched stage-2 gain? Does forward KL from the stage-1 policy predict that forgetting across k?
 
+**Quality bar [v2.3 amendment].** The target is a result publishable at a top venue. Completeness of the 20 I1 runs, the full eval panel, logs and reproducibility take priority over saving compute.
+
 **Prior evidence (not results of this study).**
 - CPU toy (toy-model f6e87cb; 11k-param GRU, 48 paired seeds per arm, PPO-off-policy-k, clip 0.2): the H1 direction reversed. At matched stage-2 gain, k = 8 retained +0.63 pp more stage-1 skill than k = 1 (95% CI +0.47 to +0.80); k = 2 +0.34, k = 4 +0.60. Clip fraction at k = 8: 0.95%. Prior-task KL R² = 0.36 < 0.60.
 - Literature: trained-task staleness cost is small (AReaL <= 2 pts at staleness 1-2; 2606.22570 about 2.7 pts from 2 to 16 updates). GRPO at k = 1 forgets about 0.5-0.9% (Retaining by Doing). Cascade 8B IFEval went 90.4 -> 92.1 after Math-RL.
@@ -51,7 +63,7 @@ Nemotron-Cascade (NeurIPS 2026 Best Paper) trains one policy through domain stag
 
 **Hypotheses.**
 - **H1 (two-sided estimate):** D_s = retention(k = 8, s) - retention(k = 1, s) at matched math gain, in pp; positive favors k = 8. Report the 95% paired-t CI; direction and magnitude are judged separately against the ±3-point margin (§4.2). Exploratory: trend over log2(k) (§4.2).
-- **H2:** on the balanced 3x4 core, run-level matched loss L̄ is predicted by forward KL(pi_1 || pi) on math prompts; adding log2(k) does not reduce leave-one-k-out RMSE by more than 10%. Secondary: the same check with forward KL on IF prompts, and a pre-registered head-to-head (§4.3).
+- **H2:** on the balanced 4x5 core (all 20 I1 runs; v2.2: 3x4) **[v2.3 amendment]**, run-level matched loss L̄ is predicted by forward KL(pi_1 || pi) on math prompts; adding log2(k) does not reduce leave-one-k-out RMSE by more than 10%. Secondary: the same check with forward KL on IF prompts, and a pre-registered head-to-head (§4.3).
 - **H0** (reportable): no material k effect at matched gain. Then strict on-policy buys no retention at this scale and only costs throughput.
 
 ## 2. Fixed setup
@@ -60,7 +72,7 @@ Nemotron-Cascade (NeurIPS 2026 Best Paper) trains one policy through domain stag
 
 I1 changes the interval between policy refreshes on one GPU. It does not reproduce streaming PipelineRL. It does not prove that reuse saves compute. Call the k mapping "TRL buffer mapping with a custom colocated vLLM rollout and truncated IS (C = 3)", not "exact TRL mapping". Document the provenance of C = 3 (published default or pinned project choice).
 
-At fixed optimizer batch b prompts, 8 completions per prompt and N updates, each arm consumes 8bN generated completions. Generate kb groups. Process k disjoint sets of b groups, one update each. Samples need not be identical across policies. Keep group IDs intact: each group of 8 responses stays inside one optimizer update, with no per-response shuffle across groups. Use identical ordered prompt streams per seed, cycling deterministic shuffled epochs if needed. Distinguish new sample IDs from repeated prompt text. Log actual tokens, wall time, active groups, truncation and KL.
+At fixed optimizer batch b prompts, 8 completions per prompt and N updates, each arm consumes 8bN generated completions. Generate kb groups. Process k disjoint sets of b groups, one update each. Samples need not be identical across policies. Keep group IDs intact: each group of 8 responses stays inside one optimizer update, with no per-response shuffle across groups. Use identical ordered prompt streams per seed, cycling deterministic shuffled epochs if needed. **[v2.3 amendment]** No cycling: each run draws its prompts without replacement from the 1,922-prompt pool (§2.2 Data). Distinguish new sample IDs from repeated prompt text. Log actual tokens, wall time, active groups, truncation and KL.
 
 ### 2.2 Decisions
 
@@ -76,10 +88,10 @@ At fixed optimizer batch b prompts, 8 completions per prompt and N updates, each
 | Sampling | temperature 1.0, top_p 1.0, top_k -1, repetition_penalty 1.0; truncated IS correction (C = 3); log vLLM-vs-trainer log-prob gap at k = 1 as the noise floor |
 | Stage boundary | Merge S1 LoRA into a standalone model; save and reload. **pi_1 (= pi_stage1) is defined by the reloaded merged model ID.** Use that ID for the S1 gate, step-zero scores, every stage-2 start, the reference model and both KL banks; assert it in every run (a missing stage-2 model argument must fail, never fall back to Qwen). Record premerge-to-reload drift. Stage 2 trains a fresh LoRA. One pi_1 shared by all arms; inference is conditional on it. Reference test in §5 G0 |
 | S1 run | k = 1, 96 updates, seed 100, r64, 8 completions per prompt, 2,048 new tokens. Predeclare the single merged endpoint; no checkpoint selection on test scores. Confirm time and stability on diagnostics before locking these provisional values |
-| Batch b | Chosen at G0 as the largest of {8, 16, 32} that meets both k endpoints on one A100 with 10% VRAM headroom, passes the group trace and fits the projected total budget. Prefer b_S2 in {8, 16}; take 32 only if measured s/step keeps the §6 total inside the balance. None passes: redesign. Freeze realized b before S1 |
+| Batch b | Chosen at G0 as the largest of {8, 16, 32} that meets both k endpoints on one A100 with 10% VRAM headroom, passes the group trace and fits the projected total budget. Prefer b_S2 in {8, 16}; take 32 only if measured s/step keeps the §6 total inside the balance. None passes: redesign. Freeze realized b before S1. **[v2.3 amendment]** b_S2 = 8, frozen. This deviates from the "largest feasible b" rule. Reasons: pool capacity (b = 16 needs 2,304 prompts > 1,922) and the 12/18 I1 wall-clock target |
 | Updates | P1: 48. I1, I2, R: 144. Checkpoint every 8 updates at complete wave boundaries, no partial waves. Evaluate at 0 and every 16 updates through the endpoint |
-| Seeds | P1: 101, 102 (feasibility only). I1: fresh paired seeds; k = 1 and k = 8 seeds 1-5, frozen before I1 (1-4 only if G0 timing/concurrency makes 5 miss the 12/18 I1 finish); k = 2 and k = 4 seeds 1-3. No outcome-driven extension. I2 and R: seeds 1, 2 |
-| Data | IF: AllenAI RLVR-IFeval with IFEvalG verifier. Math: MATH train with math-verify. Before training and filtering, reserve 200 validation and 256 KL prompts per domain; do not qualify them by outcome. Base-model filter on MATH train only: pass rate in (0, 1) on 4 samples; report counts passing 1, 2, 3 of 4; require >= 3,000 eligible. Exact and near-duplicate dedup against IFEval (541), IFBench (300), MATH-500 (500); record IDs, rule, exclusions and counts. Log the pi_1 zero-variance-group fraction from `active_groups` at no extra cost |
+| Seeds | **[v2.3 amendment]** P1: 101, 102 (feasibility only). I1: fresh paired seeds 1-5 for every k in {1, 2, 4, 8} (20 runs), frozen before I1. No n = 4 fallback. No outcome-driven extension. I2 and R: seeds 1, 2. (v2.2 text: k = 1 and k = 8 seeds 1-5, or 1-4 if G0 timing/concurrency binds; k = 2 and k = 4 seeds 1-3) |
+| Data | IF: AllenAI RLVR-IFeval with IFEvalG verifier. Math: MATH train with math-verify. Before training and filtering, reserve 200 validation and 256 KL prompts per domain; do not qualify them by outcome. Base-model filter on MATH train only: pass rate in (0, 1) on 4 samples; report counts passing 1, 2, 3 of 4; require >= 3,000 eligible. Exact and near-duplicate dedup against IFEval (541), IFBench (300), MATH-500 (500); record IDs, rule, exclusions and counts. Log the pi_1 zero-variance-group fraction from `active_groups` at no extra cost.<br>**[v2.3 amendment] Outcome.** Filter job 76348 covered 6,947 prompts and 27,788 verdicts. Hit counts 0/1/2/3/4 of 4: 1,214 / 552 / 566 / 804 / 3,811. Eligible: 1,922 (27.67%). The pre-registered >= 3,000 gate FAILED. Engineering verified hashes, held-out disjointness and the ledger.<br>**Owner decision.** Proceed with the 1,922 eligible prompts. b_S2 = 8 (frozen). Each 144-update run draws 1,152 prompts without replacement. All four k arms within a seed get the identical ordered prompt stream. P1 uses the same rule. No unfiltered prompts, no re-filtering, no pool expansion.<br>**Post-hoc margin.** Any margin statement (for example 1,922 / 1,152 = 1.67, or ">= 1.25 x b_S2 x 144") was proposed after the count was seen. It only documents that sampling without replacement holds. It does NOT replace the pre-registered gate.<br>**Report disclosures.** The gate failure; the G0 b-rule deviation (Batch b row); cross-seed prompt overlap (expected pairwise about 1,152² / 1,922 ≈ 690 prompts, about 60%); the per-run zero-variance-group fraction under pi_1 from `active_groups` |
 | Stage order | IF-RL then Math-RL (Cascade order) |
 
 ## 3. Metrics and evaluation
@@ -88,7 +100,7 @@ At fixed optimizer batch b prompts, 8 completions per prompt and N updates, each
 - Every 16 updates: MATH-500, IFEval, forward KL on math prompts, forward KL on IF prompts (IF-prompt cadence subject to the G0 timing gate below).
 - Endpoints and matched-gain checkpoints: full panel (IFEval, IFBench, MATH-500, GSM8K, MMLU-Redux subset; mean and worst drop). IFBench and GSM8K are secondary confirmation, read only after decisions are locked. Treat pilot public benchmarks as development-exposed. Never tune hyperparameters on test examples.
 - **KL estimator:** sample M = 4 responses per prompt from pi_1 (reloaded merged ID) at T = 1.0, top_p 1.0, once, on the 256 held-out KL prompts of each domain; cache them. For each checkpoint, exact per-token forward KL sum_t sum_v pi_1 log(pi_1 / pi) by chunked full-vocab softmax (prefill only). Record the KL sum and active token count; H2 uses their ratio.
-- **IF-prompt KL timing gate:** at G0/S1, time the IF-KL bank build and one checkpoint pass. If full-cadence IF KL exceeds about 8 A100-h across I1, or breaches the 12/18 wall-clock budget, restrict it to updates {0, 48, 96, 144} plus matched-gain checkpoints. Math-prompt KL keeps the full 16-update cadence.
+- **IF-prompt KL timing gate:** at G0/S1, time the IF-KL bank build and one checkpoint pass. If full-cadence IF KL exceeds about 8 A100-h across I1, or breaches the 12/18 wall-clock budget, restrict it to updates {0, 48, 96, 144} plus matched-gain checkpoints. **[v2.3 amendment]** The 8 A100-h cap is removed (it only saved compute). Restrict IF KL only if full cadence breaches the 12/18 wall-clock target. Math-prompt KL keeps the full 16-update cadence.
 - **Systems (M6):** generation throughput = sum of fresh generated tokens / sum of generate() seconds (timer excludes wake, weight sync and sleep), reported separately from end-to-end tokens/s, wall time and A100-hours. State the timing boundaries. Report actual per-arm costs. Throughput is a measured column only, not an abstract claim (single GPU, no generation/training overlap).
 - **Health:** entropy, response length, reward, IS-ratio mean and capped fraction.
 - **Clip fraction (M6):** token-weighted active clip fraction, counting only advantage-sensitive clipping (ratio > 1.2 with A > 0, or ratio < 0.8 with A < 0), reported by side and by lag; plus the token-weighted IS cap fraction (w = 3) by lag. This differs from the toy's count of all ratios outside the window; do not project the toy's 0.95% onto I1.
@@ -119,12 +131,12 @@ Keep raw checkpoint trajectories, including failures, and step zero.
 - **Margin justification (stated before data):** ±3 pp is about the Cascade 8B Math-RL IFEval change (+1.7 pp) plus the published stage-to-stage IFEval swings.
 - Prompt uncertainty, conditional on realized trajectories and the single pi_1: hold MATH-derived matching weights fixed, resample the 541 common IFEval prompt IDs synchronously within seed (10,000 replicates, seed 20261211, percentile 95% interval). Report it separately. Never replicate seeds from prompts or time steps.
 - Sensitivity: gain matching at the final step; first vs last upward crossing.
-- **Trend (P5, exploratory only).** For each of seeds 1-3 (common to all four arms), with R_k = matched retention: slope = (-3 R_1 - R_2 + R_4 + 3 R_8) / 10 pp per doubling of k. Report all three slopes and their mean with a two-sided 95% t interval (df = 2, SE = SD of slopes / sqrt(3)). Sensitivity: seed-fixed-effects OLS L_{k,s} = alpha_s + beta log2(k) + e_{k,s} over all 16 runs (residual df = 10). Linearity check: k = 4 vs k = 8 (the toy plateaued there). A linear contrast does not test monotonicity. If k = 2 is cut, omit the trend. The trend never replaces the endpoint contrast.
+- **Trend (P5, exploratory only; [v2.3 amendment] seeds 1-5).** For each of seeds 1-5 (common to all four arms), with R_k = matched retention: slope = (-3 R_1 - R_2 + R_4 + 3 R_8) / 10 pp per doubling of k. Report all five slopes and their mean with a two-sided 95% t interval (df = 4, SE = SD of slopes / sqrt(5)). Sensitivity: seed-fixed-effects OLS L_{k,s} = alpha_s + beta log2(k) + e_{k,s} over all 20 runs (residual df = 14). (v2.2 text: seeds 1-3, df = 2; OLS over 16 runs, df = 10.) Linearity check: k = 4 vs k = 8 (the toy plateaued there). A linear contrast does not test monotonicity. If k = 2 is cut, omit the trend. The trend never replaces the endpoint contrast.
 - Do not pre-label the outcome as "tight" or "CI-bounded"; report the observed CI.
 
 ### 4.3 H2
 
-- **Data (P6):** the balanced 3x4 core only (k in {1, 2, 4, 8} x seeds 1-3, 12 rows), on the fixed P1 grid. Extra endpoint seeds 4-5 do not enter H2 or the KL head-to-head. Use "predict", not "explain".
+- **Data (P6; [v2.3 amendment]):** the balanced 4x5 core (k in {1, 2, 4, 8} x seeds 1-5, all 20 I1 runs, 20 rows), on the fixed P1 grid. Use "predict", not "explain". (v2.2 text: balanced 3x4 core, seeds 1-3, 12 rows; seeds 4-5 excluded.)
 - One row per core run. y = the five-level mean loss L̄. x = mean forward KL at the same levels (KL sum / active tokens), on cached S1 samples with full-vocab conditionals.
 - Primary x = math-prompt KL. Secondary x = IF-prompt KL. Run the same `h2()` suite on each: OLS with intercept for x alone and for x + log2(k), against a training-fold mean predictor; pool squared errors over the four leave-one-k-out folds before taking roots; in-sample R²; leave-one-run-out RMSE; relative reduction from log2(k); `outside_kl` extrapolation counts.
 - Intercept models, training-fold means and fits only; improvement = 100 (1 - RMSE_aug / RMSE_KL).
@@ -170,7 +182,7 @@ Pairs seeds 1 and 2 with I1 k = 8. beta 0.05 vs 0, fresh stage-2 adapter, frozen
 | B0 | Released Nemotron-Cascade 8B SFT / RLHF / IFRL / MathRL, non-thinking. Primary: strict prompt accuracy avg@8; greedy on 541 prompts is a diagnostic. Reference 70.8 / 50.1 / 90.4 / 92.1; report absolute and paired per-prompt deviations, flag > 2 pts. Protocol below | inference |
 | S1 | Stage 1 IF-RL, k = 1, 96 updates, seed 100; merged and reloaded as pi_1 | 1 |
 | P1 | From pi_1: endpoints k = 1 and k = 8, seeds 101-102, 48 updates | 4 |
-| I1 | From pi_1: k = 1 and k = 8 seeds 1-5; k = 2 and k = 4 seeds 1-3; 144 updates (endpoints at seeds 1-4 only under the G0 rule, §2.2) | 16 (14) |
+| I1 | **[v2.3 amendment]** From pi_1: k in {1, 2, 4, 8} x seeds 1-5; 144 updates; b_S2 = 8; 1,152 prompts per run without replacement (v2.2: 16 runs, 14 under the G0 rule) | 20 |
 | I2 | From pi_1: k = 8, beta 0.05, seeds 1-2, 144 updates (beta 0 pair from I1) | 2 |
 | R | Optional, from pi_1: k = 1 batch, 8 reuses per batch, 144 updates, seeds 1-2, unless cut (§2.2) | 2 |
 | E | Evaluations at the §3 cadence | - |
@@ -187,7 +199,7 @@ Failure analysis: lost IFEval instruction types; length and entropy shifts; coll
 - **G0 (open):** on one A100 40GB:
   - fit with 10% VRAM headroom; peak memory through sleep/wake; s/update at k = 1 and k = 8; b frozen per §2.2;
   - rewards correct on 50 hand-checked samples per verifier, plus an audit of invalid and incorrect responses;
-  - MATH filter >= 3,000 eligible (a filter pilot may estimate cost but cannot certify this); held-out prompts reserved; dedup done;
+  - MATH filter >= 3,000 eligible (a filter pilot may estimate cost but cannot certify this); held-out prompts reserved; dedup done; **[v2.3 amendment] FAILED:** 1,922 eligible (job 76348). The owner proceeds with the 1,922 prompts under the §2.2 Data rule; the post-hoc margin does not replace this gate;
   - DAPO invariance: identical fixed unequal-length first minibatch with frozen old log-probs, other seven minibatches varied; first loss and gradient match the k = 1 computation and a direct token-weighted reference within the measured repeatability floor; include a nonzero-gradient case. Test rollout-engine IS ratios and behavior-to-current ratios at lag 0 and lag 7;
   - two complete waves traced on realized traces: group integrity, sample identities, restart with no duplicate or lost updates;
   - S1 reference: merged, saved, reloaded; record the reloaded model ID as pi_1 and assert it in every later run. 8 fixed teacher-forced examples, identical masks/backend/dtype/batching, dropout off. Compare the reloaded reference with fresh disabled-adapter paths at init and after a nonzero update. Require unchanged reference weights and max abs token log-prob error <= max(0.001, 3x the largest repeat difference on the identical frozen path); investigate if noise alone exceeds 0.001. Report pre-merge vs reloaded drift separately;
@@ -201,7 +213,7 @@ Failure analysis: lost IFEval instruction types; length and entropy shifts; coll
   - If math fails to learn: diagnose reward, truncation and learning signal. No automatic fallback.
 - **No-forgetting outcome:** if k = 1 shows no IFEval drop, keep the stage pair and report the observed CI of the k effect plus the toy. Do not switch to RM-RL for this reason. RM-RL (Skywork/Skywork-Reward-V2-Qwen3-0.6B on deduplicated HuggingFaceH4/ultrafeedback_binarized train_prefs; 200 validation and 256 KL prompts reserved; matched gain = mean paired frozen reward change on disjoint test_prefs, normalized by the S1 score SD; length and reward-hacking audits; fit check and immutable revisions first) stays an unused contingency, reachable only if P1 fails math learning, and only under a new protocol with separate results.
 - **Spec freeze:** this file on main before P1 launch; the D4 eval-logging schema frozen before P1/I1 evals.
-- **G2 (I1 complete, target 12/18) and parity gate:** before I1 analysis or G3, `cascade-analysis` matches this spec: fixed G_P1 grid with the v2.1 grid as sensitivity (§4.1); D_s sign and P3 margin readings in `paired_t` (§4.2); records accepting 16 runs with n = 5 endpoint pairs; per-seed trend slope plus fixed-effects sensitivity; `h2()` on the 12-run balanced core with math and IF KL; M6 collapse and clip definitions; pi_1 ID assertion.
+- **G2 (I1 complete, target 12/18) and parity gate:** before I1 analysis or G3, `cascade-analysis` matches this spec: fixed G_P1 grid with the v2.1 grid as sensitivity (§4.1); D_s sign and P3 margin readings in `paired_t` (§4.2); records accepting 20 runs (4x5) with n = 5 endpoint pairs; per-seed trend slope on seeds 1-5 plus fixed-effects sensitivity; `h2()` on the 20-run balanced core with math and IF KL (**[v2.3 amendment]**; v2.2: 16 runs, 12-run core); M6 collapse and clip definitions; pi_1 ID assertion.
 - **G3 (12/20):** clean-checkout rerun of one main result; report draft complete.
 
 ### 5.3 Toy mechanism ablations (D10)
@@ -215,29 +227,30 @@ Purpose: test whether the reversal comes from clipping-bounded drift, and whethe
 
 ## 6. Budget (balance about 286 A100-h, 12/12 07:04 UTC)
 
+**[v2.3 amendment]** The owner authorized using the remaining course compute, quality first. The v2.2 table is in `history/PLAN-v2.2.md` (total about 113-209 A100-h for 16 I1 runs at b_S2 in {8, 16}).
+
 | Item | Est. A100-h |
 |---|---:|
 | G0 + MATH filter overrun | 5-10 |
 | B0 greedy + avg@8 (17,312 completions; 32-prompt timing took 544.78 s at 37,108 MiB) | 5-15 |
 | S1 (96 updates; 68.58 s/update at b = 8) | 2-8 |
-| P1 (+ about 6 if the shared LR reruns P1) | 6 |
-| I1 base, 12 runs (b = 8: about 33; b = 16: about 66; b = 32: about 132) | 33-66 |
-| I1 extra endpoint seeds, +4 runs (+33% I1 runs) | 11-22 |
-| I2 | 6-11 |
-| E (12 base runs + 4 extra + dual-domain KL + panel brackets, re-estimated after G0 timing) | 31-45 |
-| G3 rerun + provisioning reserve (20 A100-h failed-provisioning breaker) | 14-26 |
-| **Total without R, b_S2 in {8, 16}** | **about 113-209** |
+| P1 (+ about 6 if the shared LR reruns P1) | 6-12 |
+| I1, 20 runs at b_S2 = 8, about 3.5 A100-h/run including evals | about 70 |
+| I2, 2 runs including evals | about 7 |
+| Dual-domain KL banks + panel brackets beyond per-run evals | 5-10 |
+| G3 rerun + provisioning reserve (20 A100-h failed-provisioning breaker) | 10-20 |
+| **Total without R** | **about 110-150** |
 
-Fits only if b_S2 <= 16; b = 32 approaches or exceeds the balance. R adds 8-10. Do not assume 8x GPU speedup for R. Toy ablations use CPU only. Wall clock is the tighter limit: I1 + I2 + E (about 77-120 GPU-h) inside 12/15-12/19 needs >= 2 concurrent A100 jobs.
+The total is about 110-150 of about 286 A100-h remaining. R adds about 7-10. Do not assume 8x GPU speedup for R. Toy ablations use CPU only. Wall clock is the tighter limit: I1 + I2 (about 77 GPU-h) inside 12/14-12/18 needs >= 2 concurrent A100 jobs.
 
 ## 7. Cut order
 
 All cuts are declared before the affected outcomes are seen. Once I1 launches, the I1 matrix is frozen.
+**[v2.3 amendment]** Compute cost is no longer a reason to cut. Cuts apply only if the 12/22 deadline is at risk on wall clock. The v2.2 item "Endpoint seeds 5 -> 4" is removed; I1 stays 4x5.
 1. R.
-2. Endpoint seeds 5 -> 4: only at G0, before I1, and only if G0 timing/concurrency makes 5 miss the 12/18 I1 finish (P4). Never below 4.
-3. I2 to 1 seed.
-4. k = 2 arm (last resort: breaks the balanced H2 core; omit the trend and the four-fold H2 verdict).
-5. Only under severe wall-time pressure: B0 avg@8 to greedy diagnostic only, reported as partial.
+2. I2 to 1 seed.
+3. k = 2 arm (last resort: breaks the balanced H2 core; omit the trend and the four-fold H2 verdict).
+4. Only under severe wall-time pressure: B0 avg@8 to greedy diagnostic only, reported as partial.
 
 ## 8. Schedule
 
@@ -273,7 +286,8 @@ Report-only items from the Codex cross-review (P8; see `docs/reviews/REVIEW-code
 | k = 8 collapse at LR 1e-5 | P1 gate with shared-LR rerun; frozen LR in I1; collapse is a reportable finding |
 | OOM on one A100 40GB | LoRA, sleep mode, micro-batch 2-4, chunked log-probs, 10% headroom at G0, 1.5B fallback |
 | Burst provisioning failures (51 prior attempts) and 6 h job caps | Provisioning reserve and 20 A100-h breaker; sbatch only; checkpoints every 8 updates |
-| Wall clock (G0 open, 10 days left) | b_S2 in {8, 16}; >= 2 concurrent jobs; cut order §7; toy off the HPC path |
+| Wall clock (G0 open, 10 days left) | b_S2 = 8 (v2.3); >= 2 concurrent jobs; cut order §7; toy off the HPC path |
+| Small MATH pool (1,922 < 3,000 gate; v2.3) | Sampling without replacement per run; identical streams across k within a seed; disclose gate failure, cross-seed overlap (about 60%) and zero-variance-group fraction |
 | IF-prompt KL cost | G0 timing gate with reduced cadence |
 | Protocol-code drift | One canonical spec; parity gate before I1 analysis |
 | Staleness confounded with repetition | Primary k is PPO-off-policy-k; optional R isolates repetition |

@@ -454,7 +454,15 @@ def run_config(path, shared, grid=GRID, plan=None):
         f"unexpected run {key}",
     )
     require(
-        config["protocol"] == ("2.2" if is_balanced(plan) else "2.1")
+        (
+            (config["protocol"] == "2.1" and not is_balanced(plan))
+            or (
+                config["protocol"] == "2.2"
+                and plan is not None
+                and "protocol_id" in config
+            )
+        )
+        and shared.setdefault("run_version", config["protocol"]) == config["protocol"]
         and config["domain"] == "math"
         and config["repeat"] is (key[0] == "R")
         and config["full"] is False
@@ -467,6 +475,11 @@ def run_config(path, shared, grid=GRID, plan=None):
     if plan:
         need(config, "learning_rate")
         validate_config(plan, config)
+        if "reference_model_id" in config:
+            require(
+                config["reference_model_id"] == plan["s1_gate_model_id"],
+                "reference model mismatch",
+            )
     fingerprint = config["model_sha256"]
     require(
         isinstance(fingerprint, dict)
@@ -497,14 +510,19 @@ def convert(path):
     shared["formal"] = spec["kind"] == "EXPERIMENT"
     plan = spec.get("plan")
     grid = GRID
-    if "plan" in spec or spec["kind"] == "EXPERIMENT":
+    if (
+        any(key in spec for key in ("plan", "protocol", "protocol_id"))
+        or shared["formal"]
+    ):
         grid = schedule(plan)
         out["plan"] = plan
         shared["model_id"] = plan["s1_gate_model_id"]
         if is_balanced(plan) or "protocol" in spec or "protocol_id" in spec:
             require(string(spec.get("protocol")), "expected local protocol JSON")
             protocol = document(path.parent / spec["protocol"])
-            validate_protocol(plan, protocol, spec.get("protocol_id"))
+            validate_protocol(
+                plan, protocol, spec.get("protocol_id"), kind=spec["kind"]
+            )
             out.update(protocol_id=spec["protocol_id"], stage2_protocol=protocol)
         require(string(spec.get("merge")), "missing path to S1 merge.json")
         merge = document(path.parent / spec["merge"])

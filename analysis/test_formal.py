@@ -2,6 +2,8 @@
 
 import json
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -10,6 +12,7 @@ from .formal import HOLDOUTS, SOURCE_ID
 from .records import read
 from .synthetic import synthetic_plan, synthetic_protocol
 from .test_e0 import make, write, MODEL_ID, lines, update
+from .test_protocol import digest as protocol_digest
 
 
 class SyntheticFormal(unittest.TestCase):
@@ -61,11 +64,17 @@ class SyntheticFormal(unittest.TestCase):
                     )
                 write(file, data)
 
-    def balanced_case(self, stage, k, seed):
+    def balanced_case(self, stage, k, seed, *, formal=False):
         # All logs are disposable SYNTHETIC inputs, including the formal flags.
         spec = json.loads(self.path.read_text())
         plan = synthetic_plan(MODEL_ID, "balanced")
         p, digest = synthetic_protocol(plan)
+        if formal:
+            # Disposable negative tests mimic the producer's unmarked formal file.
+            del p["kind"]
+            digest = protocol_digest(p)
+        else:
+            spec["kind"] = "SYNTHETIC"
         write(self.root / "frozen.json", p)
         spec.update(plan=plan, protocol="frozen.json", protocol_id=digest)
         write(self.path, spec)
@@ -79,6 +88,7 @@ class SyntheticFormal(unittest.TestCase):
             k=k,
             stage=stage,
             seed=seed,
+            beta=0.05 if stage == "I2" else 0,
             repeat=stage == "R",
         )
         write(conf, data)
@@ -93,6 +103,8 @@ class SyntheticFormal(unittest.TestCase):
                 update(t, k),
                 seed=seed,
                 stage=stage,
+                beta=data["beta"],
+                bias_corrected=stage == "I2",
                 repeat=stage == "R",
                 reuse=(t - 1) % 8 + 1 if stage == "R" else 1,
             )
@@ -102,7 +114,7 @@ class SyntheticFormal(unittest.TestCase):
         return base, data, rows
 
     def test_balanced_new_interior_seed(self):
-        base, data, rows = self.balanced_case("I1", 4, 5)
+        base, data, rows = self.balanced_case("I1", 4, 5, formal=True)
         doc = convert(self.path)
         self.assertEqual(doc["schema"], "cascade-balanced-1")
         self.assertEqual(len(doc["missing_arms"]), 23)
@@ -130,7 +142,7 @@ class SyntheticFormal(unittest.TestCase):
             convert(self.path)
 
     def test_balanced_r_reuse(self):
-        base, _, rows = self.balanced_case("R", 8, 2)
+        base, _, rows = self.balanced_case("R", 8, 2, formal=True)
         doc = convert(self.path)
         self.assertNotIn("R-k8-s2", doc["missing_arms"])
         self.assertTrue(read(doc)["R", 8, 2]["present"])
@@ -141,6 +153,91 @@ class SyntheticFormal(unittest.TestCase):
         doc["runs"][0]["training_audit"]["observations"][7]["reuse"] = 1
         with self.assertRaisesRegex(ValueError, "training audit"):
             read(doc)
+
+    def test_protocol_kind_rehash_and_first_attempt(self):
+        base, config, _ = self.balanced_case("I1", 2, 4)
+        spec = json.loads(self.path.read_bytes())
+        freeze = self.root / "frozen.json"
+        p = json.loads(freeze.read_bytes())
+        doc = convert(self.path)
+        self.assertEqual(doc["stage2_protocol"], p)
+        with self.assertRaisesRegex(ValueError, "protocol kind"):
+            read(dict(doc, kind="EXPERIMENT"))
+        write(self.path, dict(spec, kind="EXPERIMENT"))
+        with self.assertRaisesRegex(ValueError, "protocol kind"):
+            convert(self.path)
+        exported = self.root / "SYNTHETIC-forged.json"
+        write(exported, dict(doc, kind="EXPERIMENT"))
+        for flag, path in (("--e0", self.path), ("--experiment-input", exported)):
+            result = subprocess.run(
+                [sys.executable, "-m", "analysis", flag, path], capture_output=True
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b"protocol kind", result.stderr)
+            self.assertFalse(result.stdout)
+
+        def rebind(new):
+            digest = protocol_digest(new)
+            write(freeze, new)
+            write(self.path, dict(spec, protocol_id=digest))
+            write(base / "run.json", dict(config, protocol_id=digest))
+
+        for key in ("design", "i1_seeds", "i1_seeds_per_k", "r_count", "frozen_at_ns"):
+            rebind({f: v for f, v in p.items() if f != key})
+            with self.assertRaisesRegex(ValueError, "balanced producer"):
+                convert(self.path)
+        rebind(dict(p, i1_seeds_per_k=3))
+        with self.assertRaisesRegex(ValueError, "balanced producer"):
+            convert(self.path)
+        # A later resume cannot hide that the first attempt predates the freeze.
+        spec["plan"]["frozen_at_ns"] = 3
+        rebind(dict(p, frozen_at_ns=3))
+        log = base / "events.jsonl"
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        resume = [
+            dict(event, started_ns=4, resume="/fake-k1/checkpoint-16")
+            for event in events
+        ]
+        resume[-1]["ended_ns"] = 5
+        lines(log, events + resume)
+        write(base / "execution.json", resume[-1])
+        with self.assertRaisesRegex(ValueError, "first attempt"):
+            convert(self.path)
+
+    def test_unmarked_22_freeze_stays_archived(self):
+        base, config, _ = self.balanced_case("I1", 1, 1, formal=True)
+        spec = json.loads(self.path.read_bytes())
+        plan = spec["plan"]
+        plan.update(design="standard", i1_counts=[5, 3, 3, 5])
+        del plan["i1_seeds"], plan["r_count"]
+        freeze = self.root / "frozen.json"
+        p = json.loads(freeze.read_bytes())
+        for field in (
+            "design",
+            "i1_seeds",
+            "i1_seeds_per_k",
+            "i1_counts",
+            "i2_count",
+            "r_count",
+            "if_cadence",
+            "frozen_at_ns",
+        ):
+            del p[field]
+        for marked in (False, True):
+            if marked:
+                p["i1_seeds_per_k"] = 5
+            digest = protocol_digest(p)
+            write(self.path, dict(spec, protocol_id=digest))
+            write(base / "run.json", dict(config, protocol_id=digest))
+            write(freeze, p)
+            if marked:
+                with self.assertRaisesRegex(ValueError, "archived schedule"):
+                    convert(self.path)
+            else:
+                out = convert(self.path)
+                self.assertEqual(out["schema"], "cascade-v2.2-1")
+                self.assertEqual(len(out["missing_arms"]), 17)
+                self.assertNotIn(("I1", 2, 4), read(out))
 
     def test_summary_joins(self):
         doc = convert(self.path)

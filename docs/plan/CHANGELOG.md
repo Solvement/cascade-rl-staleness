@@ -1,5 +1,14 @@
 # Plan changelog
 
+## v2.3 (2026-12-12), owner-approved amendment of v2.2
+
+v2.2 archived unchanged as docs/plan/history/PLAN-v2.2.md. Amended text in PLAN.md is marked [v2.3 amendment]; pre-registered v2.2 text is kept beside it.
+1. MATH pool: G0 gate (>= 3,000 eligible) FAILED. Filter job 76348: 6,947 prompts, 27,788 verdicts, hit counts 0-4 = 1214/552/566/804/3811, eligible 1,922 (27.67%). Owner proceeds with the 1,922 prompts; no unfiltered prompts, re-filtering or expansion. b_S2 = 8 frozen; 1,152 prompts per 144-update run without replacement; identical ordered stream across k within a seed; P1 same rule. Post-hoc margins (1,922 / 1,152 = 1.67) do not replace the gate. b_S2 = 8 deviates from the G0 largest-b rule (pool capacity; 12/18 wall clock). Report disclosures listed in §2.2.
+2. Balanced I1: k in {1, 2, 4, 8} x 5 seeds = 20 runs. H1 unchanged (k = 8 vs k = 1, n = 5). Trend on seeds 1-5 (df = 4); fixed-effects OLS over 20 runs (df = 14). H2 core = all 20 runs. G2 parity gate updated. R and I2 stay at 2 seeds.
+3. Compute-saving reductions removed: n = 4 fallback, 8 A100-h IF-KL cap, seed cut 5 -> 4. Safety items kept: provisioning breaker, checkpoints every 8 updates, 6 h job caps. Cuts now only for wall-clock deadline risk.
+4. Budget: I1 about 70 A100-h (3.5/run incl. evals); total about 110-150 of about 286.
+5. Quality bar added to §1: top-venue result; completeness, full eval panel, logs and reproducibility over saving compute.
+
 ## v2.2 (2026-12-12), consolidating v2 + v2.1 + launch contract + v2.2 amendment as modified by Google review 890f9ca
 
 One canonical docs/plan/PLAN.md; earlier documents archived in docs/plan/history/ and docs/reviews/plan-v2.2-review.md.
