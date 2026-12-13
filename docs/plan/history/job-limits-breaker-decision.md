@@ -6,13 +6,13 @@ Sources: item 6 e390, e450, e453, e455, e459; Google review ctx_c15224bb0caa (fo
 
 ## 1. "6 h job caps"
 
-Fact (e390, 05:07 UTC): the course single- and dual-A100 partitions have MaxTime UNLIMITED; the course association and the normal QOS have empty MaxWall. No uniform 6 h limit exists.
+Fact (e390, 05:07 UTC): the course single- and dual-A100 partitions have MaxTime UNLIMITED; the course association and the normal QOS have empty MaxWall. These checks did not show a uniform six-hour limit.
 
 Actual requested limits: S1 76595 10 h, 76564 3 h, B0 76368 20 h, missing avg@8 sampling 77128 48 h (e453). Merge-reload 77129 1 h (e455); twin evaluation 77133 2 h (e459).
 
 Decision:
 1. "6 h job caps" stays in PLAN only as a historical record.
-2. The absence of a uniform limit is not proof of no preemption. It does not replace measured wall clock.
+2. That these checks did not show a uniform limit is not proof of no preemption. It does not replace measured wall clock.
 3. The Claude group withdraws its earlier claim in the candidate A opinion that a 6 h Burst cap exceeds the about 3.5 h I1 run. Candidate A does not depend on it.
 
 ## 2. Time-limit rule
