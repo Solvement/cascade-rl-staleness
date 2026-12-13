@@ -1,0 +1,141 @@
+{
+  "repo": "nvidia/Nemotron-Cascade-8B-Intermediate-ckpts",
+  "revision": "9b379bd8f8ecb1feb19825efefe319bd30d8a223",
+  "stages": {
+    "SFT": {
+      "folder": "Nemotron-Cascade-8B-SFT",
+      "files": {
+        "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+        "config.json": "3f9f1829ac303b703740d1481476ce0d068a6521cac5ffeafe4fc4e71f4bf10b",
+        "generation_config.json": "28396d421a2108acce96383f6a7de78008f7f1b17f807958f3c14c51dbfb65fb",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "model.safetensors.index.json": "7acf84515026de4fea787ebda690caa79e251246abda7d208b2ec134c5c41818",
+        "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "tokenizer_config.json": "253153d0738ceb4c668d2eff957714dd2bea0b56de772a9fdccd96cbf517e6a0",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      },
+      "shards": {
+        "model-00001-of-00002.safetensors": {
+          "bytes": 9918881504,
+          "sha256": "0d756c588f405337e432c1f31161d133da3a1f77c3edc8729a2b2af2c50766e0"
+        },
+        "model-00002-of-00002.safetensors": {
+          "bytes": 6462635368,
+          "sha256": "f1a7e642c513a4c4c6c56f5c5b627c049db942e962f9642403ecd2d0e6e02429"
+        }
+      },
+      "requests_sha256": "b62f73a12647f5a7d3edac9df98cf64b85222b863e6547ffe4b490b34b2b5588"
+    },
+    "RLHF": {
+      "folder": "Nemotron-Cascade-8B-RLHF",
+      "files": {
+        "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+        "config.json": "c57d31df460dd64997b1174b6e6d7c2e13b5da720aac9fbeecc2e31720f808cb",
+        "generation_config.json": "447bb54c2774b9b13342f59a3cc01d1a5de36b810488451ae56d2082eb79dcb3",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "model.safetensors.index.json": "6d65cbf09fd0351186925dae8415516b8d7663e744b1f587ee46475a2fd9db4f",
+        "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "tokenizer_config.json": "184ef642f5e66300b45a80410553f4cc62fa453a8f902cd9ba2c016d323aaac1",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      },
+      "shards": {
+        "model-00001-of-00004.safetensors": {
+          "bytes": 4630668024,
+          "sha256": "a2317e60be831b137ec8ffe4e84b797af898112312a328395253bf69aa137a2a"
+        },
+        "model-00002-of-00004.safetensors": {
+          "bytes": 4944254288,
+          "sha256": "6745f9316ff3b36860099a538bddb9a50dddbdbcc4e7fa6f878d88fb33293e1e"
+        },
+        "model-00003-of-00004.safetensors": {
+          "bytes": 4927431584,
+          "sha256": "0ecf6a32bb2cb34e5547116e66e72a2bd86a93932656ab67d1ed7d9a9ff50e70"
+        },
+        "model-00004-of-00004.safetensors": {
+          "bytes": 1879162904,
+          "sha256": "875aa6294958ce8fcf0c8553f1328916175cbe96b42f1a8ef39ec77beda370c2"
+        }
+      },
+      "requests_sha256": "aa67bfce2aac63cf9015d83ef3a51d497793d66a41d79e3e3ea577d0bd251569"
+    },
+    "IFRL": {
+      "folder": "Nemotron-Cascade-8B-IFRL",
+      "files": {
+        "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+        "config.json": "c57d31df460dd64997b1174b6e6d7c2e13b5da720aac9fbeecc2e31720f808cb",
+        "generation_config.json": "447bb54c2774b9b13342f59a3cc01d1a5de36b810488451ae56d2082eb79dcb3",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "model.safetensors.index.json": "3d920623aa7ea550c23db303f12b916983f2756b2ca6cd03327db5144654fdbc",
+        "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "tokenizer_config.json": "184ef642f5e66300b45a80410553f4cc62fa453a8f902cd9ba2c016d323aaac1",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      },
+      "shards": {
+        "model-00001-of-00004.safetensors": {
+          "bytes": 4983074584,
+          "sha256": "f5d301fd1c4abc24c3547f92a9e137165dc02de2d88ee9b3144eb00e88ef91a7"
+        },
+        "model-00002-of-00004.safetensors": {
+          "bytes": 4989261048,
+          "sha256": "a6db8485742f2285ee52564b28d1de3d2dfde8a36d85d1e79fc5d645fc0370cf"
+        },
+        "model-00003-of-00004.safetensors": {
+          "bytes": 4991423368,
+          "sha256": "aa20b02269fbff1e78e323caa3d98209de0f74391487eb76165cda788c6a2ee1"
+        },
+        "model-00004-of-00004.safetensors": {
+          "bytes": 1417757760,
+          "sha256": "69d11ab2409fac7691a660f49ecc6e0dd2c448926b30dbdd908355858c1d528a"
+        }
+      },
+      "requests_sha256": "aa67bfce2aac63cf9015d83ef3a51d497793d66a41d79e3e3ea577d0bd251569"
+    },
+    "MathRL": {
+      "folder": "Nemotron-Cascade-8B-MathRL",
+      "files": {
+        "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+        "config.json": "c57d31df460dd64997b1174b6e6d7c2e13b5da720aac9fbeecc2e31720f808cb",
+        "generation_config.json": "540b03fee8f853896e3bae7fa06f2d540360eba69b63ce1815d55e539214bd9b",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "model.safetensors.index.json": "e7939c92fd98f540d1dbf4aa016a78d18a3567e43768f790d49a269366e3418b",
+        "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "tokenizer_config.json": "184ef642f5e66300b45a80410553f4cc62fa453a8f902cd9ba2c016d323aaac1",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      },
+      "shards": {
+        "model-00001-of-00004.safetensors": {
+          "bytes": 4991475192,
+          "sha256": "d0ccd0aa7954b57e6e6b6f68467c9f8d5a613be45842cb71c1225adf3802e9b0"
+        },
+        "model-00002-of-00004.safetensors": {
+          "bytes": 4960985272,
+          "sha256": "3359610cb8649e727d0819c00332ef761fb0d3d6b151b5b5eee5d14e91746f84"
+        },
+        "model-00003-of-00004.safetensors": {
+          "bytes": 4919059688,
+          "sha256": "26bb0bc1d5255f295c94751ed0c2c2a0d1706bbd5b51571afeaef8f455bb9f33"
+        },
+        "model-00004-of-00004.safetensors": {
+          "bytes": 1509996664,
+          "sha256": "591e7373ce64ef2af75d4d6980abc623541acbc666690f9215abc9ca949c4091"
+        }
+      },
+      "requests_sha256": "aa67bfce2aac63cf9015d83ef3a51d497793d66a41d79e3e3ea577d0bd251569"
+    }
+  },
+  "ifeval_revision": "4f8b1d34ffe4f6440b4ed5a14af16b22699e8546",
+  "checker": {
+    "nltk_data/tokenizers/punkt_tab/english/abbrev_types.txt": "92a3e070f43d9b4c5534758ca40ad7343b04e7e29bfe0c2eb658a39445a4f779",
+    "nltk_data/tokenizers/punkt_tab/english/collocations.tab": "8e2da1225e4dd2cc9dba261ee231ccb134859e21b46006e7f472c5ee269af0cf",
+    "nltk_data/tokenizers/punkt_tab/english/ortho_context.tab": "4bbcca25ed3d3f06c02402abf8419b9f033b8adc06e7b482eca4e45f81a5dc4c",
+    "nltk_data/tokenizers/punkt_tab/english/sent_starters.txt": "f3f8535483e1dba487241b764945168123bca3209a9645e59acd1225dc76edac",
+    "scorers/instruction_following_eval/evaluation_lib.py": "35decc06000718487f44d7deafa6d3f48a8ec0886281edf40162c0265b7d248c",
+    "scorers/instruction_following_eval/instructions.py": "60e086f5342a03ce8e18b64bbcccf86308f523c08aa826707a562150a52f3edf",
+    "scorers/instruction_following_eval/instructions_registry.py": "ec92d72c264f6d906978613085db262356174300370a3fffe6fefd5969ce9cfc",
+    "scorers/instruction_following_eval/instructions_util.py": "a73797261eee5bf447e279d82a2b700b1bdd3cb1193412dbab1270a85832bc6b"
+  }
+}

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+runs/
+artifacts/raw/
+*.safetensors
+*.bin
+*.pt
+hf-cache/
+.env
+/.venv-*/
+/data/
+/logs/
+/tmp/
+/nltk_data/
+/.cache/
+/*.ext3

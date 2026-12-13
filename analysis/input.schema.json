@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Balanced Cascade I1, I2 and R exports and archived v2.1/v2.2",
+  "description": "One merged S1 and one frozen v3 bank for math and IF. Old math-only exports omit kl_domains, kl_reference and forward_kl.",
+  "type": "object",
+  "required": ["schema", "kind", "s1_id", "cache_id", "s1", "runs"],
+  "properties": {
+    "schema": {"enum": ["cascade-v2.1-1","cascade-v2.2-1","cascade-balanced-1"]},
+    "plan": {"$ref":"#/$defs/plan"},
+    "protocol_id":{"$ref":"#/$defs/hash"}, "stage2_protocol":{"type":"object"},
+    "merge": {
+      "type":"object", "required":["model_id","premerge_to_reload_mean_abs","premerge_to_reload_max_abs"],
+      "properties":{
+        "model_id":{"$ref":"#/$defs/hash"},
+        "premerge_to_reload_mean_abs":{"type":"number","minimum":0},
+        "premerge_to_reload_max_abs":{"type":"number","minimum":0}
+      }
+    },
+    "kind": {"enum": ["SYNTHETIC", "EXPERIMENT"]},
+    "s1_id": {"$ref": "#/$defs/id"},
+    "cache_id": {"$ref": "#/$defs/id"},
+    "kl_domains": {"const": ["math","if"]},
+    "kl_reference": {
+      "type": "object",
+      "required": ["schema_version","model_id","responses_sha256","holdouts","num_prompts_per_domain","responses_per_prompt","enable_thinking","temperature","top_p","top_k"],
+      "properties": {
+        "schema_version": {"const": 3},
+        "model_id": {"$ref":"#/$defs/hash"},
+        "responses_sha256": {"$ref":"#/$defs/hash"},
+        "holdouts": {"type":"object","required":["math","if"],"properties":{"math":{"$ref":"#/$defs/id"},"if":{"$ref":"#/$defs/id"}}},
+        "num_prompts_per_domain": {"const":256}, "responses_per_prompt":{"const":4},
+        "enable_thinking":{"const":false},"temperature":{"const":1},"top_p":{"const":1},"top_k":{"const":-1}
+      }
+    },
+    "s1": {
+      "$ref": "#/$defs/evaluation",
+      "required": ["kl_sum", "active_tokens"],
+      "properties": {"kl_sum": {"const": 0}, "step": {"const": 0}}
+    },
+    "runs": {"type": "array", "items": {"$ref": "#/$defs/run"}}
+  },
+  "dependentRequired":{"protocol_id":["stage2_protocol"],"stage2_protocol":["protocol_id"]},
+  "allOf":[
+    {
+      "if":{"properties":{"schema":{"const":"cascade-balanced-1"}}},
+      "then":{
+        "required":["stage2_protocol","protocol_id"],
+        "properties":{
+          "plan":{"properties":{"design":{"const":"balanced"}}},
+          "stage2_protocol":{
+            "type":"object","required":["design","i1_seeds","cut_level","if_cadence","p1","grid_pp","shared_lr","stage1_id","batch","budget_ok"],
+            "properties":{"design":{"const":"balanced"},"cut_level":{"const":0},"i1_seeds":{"const":[1,2,3,4,5]},"budget_ok":{"const":true}}
+          },
+          "runs":{"maxItems":24,"items":{
+            "required":["protocol_id","reference_model_id","repeat"],
+            "properties":{"protocol_id":{"$ref":"#/$defs/hash"},"reference_model_id":{"$ref":"#/$defs/hash"}},
+            "if":{"properties":{"stage":{"const":"R"}}},
+            "then":{"properties":{"repeat":{"const":true},"k":{"const":8},"seed":{"enum":[1,2]}}},
+            "else":{"properties":{"repeat":{"const":false}}}
+          }}
+        }
+      },
+      "else":{"properties":{
+        "plan":{"not":{"properties":{"design":{"const":"balanced"}}}},
+        "runs":{"items":{
+          "properties":{"stage":{"enum":["I1","I2"]}},
+          "if":{"properties":{"k":{"enum":[2,4]}}},
+          "then":{"properties":{"seed":{"maximum":3}}}
+        }}
+      }}
+    },
+    {
+      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1"]},"kind":{"const":"EXPERIMENT"}}},
+      "then":{"properties":{
+        "merge":{"required":["source_id","merged_to_reload_max_abs","repeat_max_abs"]},
+        "kl_reference":{"required":["formal","token_sha256","sources_sha256"],"properties":{
+          "formal":{"const":true},"token_sha256":{"$ref":"#/$defs/hash"},
+          "sources_sha256":{"$ref":"#/$defs/sources"}
+        }},
+        "s1":{"$ref":"#/$defs/formalPoint"},
+        "runs":{"items":{"required":["training_audit","execution"],"properties":{"evals":{"items":{"$ref":"#/$defs/formalPoint"}}}}}
+      }}
+    },
+    {
+      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1"]}}},
+      "then":{
+        "required":["plan","kl_domains","merge"],
+        "properties":{
+          "s1":{"required":["model_id"],"properties":{"model_id":{"$ref":"#/$defs/hash"}}},
+          "runs":{"items":{
+            "required":["learning_rate","batch","model_id","started_ns","wall_seconds"],
+            "properties":{
+              "learning_rate":{"$ref":"#/$defs/lr"}, "batch":{"enum":[8,16]},
+              "model_id":{"$ref":"#/$defs/hash"},"started_ns":{"type":"integer","minimum":1},
+              "wall_seconds":{"type":["number","null"],"minimum":0}
+            }
+          }}
+        }
+      },
+      "else":{
+        "not":{"anyOf":[{"required":["plan"]},{"required":["merge"]}]},
+        "properties":{"runs":{"items":{"properties":{"seed":{"maximum":3}}}}}
+      }
+    },
+    {
+      "if":{"required":["plan"],"properties":{"plan":{"properties":{"if_cadence":{"const":"sparse"}}}}},
+      "then":{"properties":{"runs":{"items":{"properties":{"evals":{"items":{
+        "if":{"properties":{"step":{"enum":[48,96,144]}}},
+        "then":{"$ref":"#/$defs/requireIF"}
+      }}}}}}},
+      "else":{"properties":{"runs":{"items":{"properties":{"evals":{"items":{"$ref":"#/$defs/requireIF"}}}}}}}
+    }
+  ],
+  "if": {"required":["kl_domains"]},
+  "then": {
+    "required":["kl_reference"],
+    "properties":{
+      "s1":{"required":["forward_kl"],"properties":{"forward_kl":{"required":["math","if"],"properties":{
+        "math":{"$ref":"#/$defs/selfScore"}, "if":{"$ref":"#/$defs/selfScore"}
+      }}}},
+      "runs":{"items":{"properties":{"evals":{"items":{"dependentRequired":{"kl_sum":["forward_kl"]}}}}}}
+    }
+  },
+  "else": {
+    "not":{"required":["kl_reference"]},
+    "properties":{
+      "s1":{"not":{"required":["forward_kl"]}},
+      "runs":{"items":{"properties":{"evals":{"items":{"not":{"required":["forward_kl"]}}}}}}
+    }
+  },
+  "$defs": {
+    "sources":{"type":"object","required":["math","if"],"maxProperties":2,"additionalProperties":{"$ref":"#/$defs/hash"}},
+    "evidence":{
+      "type":"object","required":["step","formal","adapter_id","model_id"],
+      "properties":{"formal":{"const":true},"step":{"type":"integer","minimum":0,"maximum":144,"multipleOf":16},"model_id":{"$ref":"#/$defs/hash"}}
+    },
+    "formalPoint":{
+      "required":["eval_evidence"],"dependentRequired":{"forward_kl":["kl_evidence"]},
+      "properties":{
+        "eval_evidence":{"$ref":"#/$defs/evidence"},
+        "kl_evidence":{
+          "$ref":"#/$defs/evidence","required":["scope","token_sha256","sources_sha256","responses_sha256"],
+          "properties":{
+            "scope":{"enum":["dual","i1_savings"]},"token_sha256":{"$ref":"#/$defs/hash"},
+            "sources_sha256":{"$ref":"#/$defs/sources"},"responses_sha256":{"$ref":"#/$defs/hash"}
+          }
+        }
+      }
+    },
+    "requireIF":{"properties":{"forward_kl":{"required":["if"]}}},
+    "lr":{"enum":[0.00001,0.000005,0.00002]},
+    "plan":{
+      "type":"object",
+      "required":["design","i1_counts","i2_count","learning_rate","batch","frozen_at_ns","if_cadence","p1_step48_means_pp","gain_levels_pp","s1_gate_model_id"],
+      "properties":{
+        "i2_count":{"enum":[1,2]},"learning_rate":{"$ref":"#/$defs/lr"},"batch":{"enum":[8,16]},
+        "s1_gate_model_id":{"$ref":"#/$defs/hash"},"frozen_at_ns":{"type":"integer","minimum":1},
+        "if_cadence":{"enum":["full","sparse"]},
+        "p1_step48_means_pp":{"type":"object","required":["1","8"],"maxProperties":2,"additionalProperties":{"type":"number","minimum":3,"maximum":100}},
+        "gain_levels_pp":{"type":"array","minItems":5,"maxItems":5,"uniqueItems":true,"items":{"type":"number","exclusiveMinimum":0,"maximum":100}}
+      },
+      "oneOf":[
+        {"required":["i1_seeds","r_count"],"properties":{"design":{"const":"balanced"},"i1_counts":{"const":[5,5,5,5]},"i1_seeds":{"const":[1,2,3,4,5]},"i2_count":{"const":2},"r_count":{"const":2}}},
+        {"properties":{"design":{"const":"standard"},"i1_counts":{"const":[5,3,3,5]}}},
+        {"properties":{"design":{"const":"capacity"},"i1_counts":{"const":[4,3,3,4]}}},
+        {"properties":{"design":{"const":"final_cut"},"i1_counts":{"const":[4,0,3,4]},"i2_count":{"const":1}}}
+      ]
+    },
+    "hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "selfScore": {"properties":{"forward_kl_nats_sum":{"const":0},"forward_kl_nats_per_active_token":{"const":0},"forward_kl_nats_per_response":{"const":0}}},
+    "domain": {
+      "type":"object",
+      "required":["n_responses","n_active_tokens","forward_kl_nats_sum","forward_kl_nats_per_active_token","forward_kl_nats_per_response"],
+      "properties":{
+        "n_responses":{"const":1024},
+        "n_active_tokens":{"type":"integer","minimum":1024},
+        "forward_kl_nats_sum":{"type":"number","minimum":0},
+        "forward_kl_nats_per_active_token":{"type":"number","minimum":0},
+        "forward_kl_nats_per_response":{"type":"number","minimum":0}
+      }
+    },
+    "id": {"type": "string", "minLength": 1},
+    "run": {
+      "type": "object",
+      "required": ["stage", "seed", "k", "beta", "s1_id", "cache_id", "status", "updates", "evals"],
+      "properties": {
+        "stage": {"enum": ["I1", "I2", "R"]},
+        "seed": {"enum": [1, 2, 3, 4, 5]},
+        "k": {"enum": [1, 2, 4, 8]},
+        "beta": {"type": "number"},
+        "s1_id": {"$ref": "#/$defs/id"},
+        "cache_id": {"$ref": "#/$defs/id"},
+        "status": {"enum": ["complete", "crashed", "nonfinite", "incomplete"]},
+        "updates": {"type": "array", "items": {"$ref": "#/$defs/update"}},
+        "evals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evaluation",
+            "required": ["step"],
+            "properties": {"step": {"enum": [16,32,48,64,80,96,112,128,144]}}
+          }
+        }
+      },
+      "if": {"properties": {"stage": {"const": "I2"}}},
+      "then": {
+        "required": ["bias_corrected"],
+        "properties": {
+          "k": {"const": 8}, "seed": {"enum": [1,2]},
+          "beta": {"const": 0.05}, "bias_corrected": {"const": true}
+        }
+      },
+      "else": {
+        "properties":{"beta":{"const":0}},
+        "if":{"properties":{"stage":{"const":"I1"}}},
+        "then":{"properties":{"evals":{"items":{"required":["kl_sum","active_tokens"]}}}}
+      }
+    },
+    "update": {
+      "type": "object",
+      "required": ["step", "finite", "responses", "reward_sum"],
+      "properties": {
+        "step": {"type": "integer", "minimum": 1, "maximum": 144},
+        "finite": {"type": "boolean"},
+        "responses": {"type": "integer", "minimum": 1},
+        "reward_sum": {"type": "integer", "minimum": 0}
+      }
+    },
+    "evaluation": {
+      "type": "object",
+      "required": ["math_correct", "if_correct", "if_pass"],
+      "properties": {
+        "math_correct": {"type": "integer", "minimum": 0, "maximum": 500},
+        "if_correct": {"type": "integer", "minimum": 0, "maximum": 541},
+        "if_pass": {
+          "type": "object", "minProperties": 541, "maxProperties": 541,
+          "propertyNames": {"minLength": 1},
+          "additionalProperties": {"enum": [0, 1]}
+        },
+        "kl_sum": {"type": "number", "minimum": 0, "description": "Sum of forward KL(S1 || current) over active tokens of cached S1 math responses."},
+        "forward_kl":{"type":"object","required":["math"],"properties":{
+          "math":{"$ref":"#/$defs/domain"},"if":{"$ref":"#/$defs/domain"}
+        }},
+        "active_tokens": {"type": "integer", "minimum": 1}
+      },
+      "dependentRequired": {"kl_sum": ["active_tokens"], "active_tokens": ["kl_sum"], "forward_kl":["kl_sum","active_tokens"]}
+    }
+  }
+}

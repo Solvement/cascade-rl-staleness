@@ -1,0 +1,192 @@
+Sat Dec 12 07:42:23 UTC 2026
+/scratch/<user>/Project3
+<user>
+74977 n2c48m24 ood-jupyter R 1:15 5:58:45 b-10-5
+idle% 1
+idle~ 351
+alloc 48
+2026-12-12T07:39:38 b-19-66 2:45
+2026-12-12T07:38:38 b-19-12 3:45
+2026-12-12T07:38:08 b-19-5 4:15
+2026-12-12T07:38:08 b-19-24 4:15
+2026-12-12T07:29:08 b-19-6 13:15
+2026-12-12T07:23:37 b-19-174 18:46
+gres/gpu=18000
+gres/gpu=842
+gres/gpu=19
+74915|n2c48m24|COMPLETED|363|billing=24,cpu=24,mem=1G,node=1
+74917|c12m85-a100-1|REQUEUED|115|billing=12,cpu=12,gres/gpu=1,mem=64G,node=1
+74917|c12m85-a100-1|CANCELLED by <user>|0|
+allocated 51 5704
+
+Sat Dec 12 07:42:34 UTC 2026
+74903|CANCELLED by 0|None|2026-12-12T06:48:07|2026-12-12T07:21:01|1974|b-10-11|0:0
+74959|REQUEUED|None|2026-12-12T07:29:38|2026-12-12T07:29:38|0|b-10-8|0:0
+74959|CANCELLED by <user>|None|None|2026-12-12T07:39:45|0|None assigned|0:0
+74977|RUNNING|None|2026-12-12T07:41:08|Unknown|86|b-10-5|0:0
+hpc/gpu.sbatch 4cfd988e1e267ea4c5dc7ecb116e6deb5effd754
+hpc/g0.sh 1bd96d8c03a0a792a28ddb922522e67915305abe
+hpc/g0_candidates.py 77cd8503d4225b61dc378bb5fbdb13a9d11acf7b
+hpc/summarize.py 9f60bb5dff135c7aff2e2ce833ccace5789b2e7b
+hpc/probe_cuda.py 3d3dbdb7561419a7d37b7faa02217fb331115af0
+hpc/eval_smoke.sh 06e8650066d69874729868395a4be19e2c9788c7
+hpc/container.sh ad93740fe59db05dcf24d0901caa93171dfe71a6
+cascade/train.py cc94d293571f61b196bc1d349b4df43c3db5dbb1
+cascade/b0.py 7896274b8abecb855273a130d63b9672e8355f2d
+cascade/evaluate.py 72d8722d87d2003ef502c5e1c708afc9f0e2c431
+data/if_holdout.jsonl: OK
+data/if_train.jsonl: OK
+data/if_validation.jsonl: OK
+data/math_holdout.jsonl: OK
+data/math_train.jsonl: OK
+data/math_validation.jsonl: OK
+ runs/diagnostic-merged/merge.json
+Backup ok
+
+logs/deploy-347bf6f/segment.tar.gz: OK
+hpc/g0.sh 1f71dbc3db8fb150d4e461b738efaa23e006d0b7
+hpc/gpu.sbatch d32d5868659e9e8fd911a25f339202d3a23a0567
+hpc/g0_segment.py f79ff50721bd1e94d75c099f20956aa361c25c24
+hpc/g0_segment.sh 77ab1edcd8e161d05482920369e7ba09c20c3368
+tests/test_g0_segment.py f39edd73167464007f14dd3b8a287ad84143747f
+tests/test_g0_segment.sh e73f4d58085e456e7a80433d9da37b13284256d8
+.
+----------------------------------------------------------------------
+Ran 13 tests in 0.028s
+
+OK
+Offline segment checks passed
+Sat Dec 12 07:42:52 UTC 2026
+
+Sat Dec 12 07:43:00 UTC 2026
+2026-12-12T07:43:01 sbatch --test-only --no-requeue --begin=now+240 --deadline=2026-12-12T10:43:01 --time=01:00:00 --nodes=1 --ntasks=1 --cpus-per-task=8 --mem=64G --account=cs_gy_6923-2026fa --partition=c12m85-a100-1 --gres=gpu:1 --exclude=b-19-[10,12,17,20,23-24,26-27,30-31,33-37,42,44,47-48,50,54-56,58-61,64-65,68-78,80,82,84-87,89-92,95,97,99-102,106,110,112-113,118-119,123-124,128-129,131,137,140,142,147,149-150,154,157,159-161,165,177,189,194] -J E0-diagnostics hpc/gpu.sbatch segment
+2026-12-12T07:43:01 sbatch: Job 74981 to start at 2026-12-12T08:20:01 a using 12 processors on nodes b-19-9 in partition c12m85-a100-1
+2026-12-12T07:43:01 recent 8 excluded 82 cold 288 latest start 2026-12-12T09:43:01
+result=0
+{'b-19-5': ['2026-12-12T07:37:33', '2026-12-12T07:37:58', '2026-12-12T07:38:08'], 'b-19-6': ['2026-12-12T07:28:36', '2026-12-12T07:28:57', '2026-12-12T07:29:08'], 'b-19-12': ['2026-12-12T07:37:45', '2026-12-12T07:38:09', '2026-12-12T07:38:38'], 'b-19-24': ['2026-12-12T07:37:37', '2026-12-12T07:38:01', '2026-12-12T07:38:08'], 'b-19-66': ['2026-12-12T07:39:02', '2026-12-12T07:39:29', '2026-12-12T07:39:38'], 'b-19-70': ['2026-12-12T07:22:40', '2026-12-12T07:23:00', '2026-12-12T07:23:07'], 'b-19-90': ['2026-12-12T07:22:33', '2026-12-12T07:22:54', '2026-12-12T07:23:07'], 'b-19-174': ['2026-12-12T07:22:47', '2026-12-12T07:23:08', '2026-12-12T07:23:37']}
+74977 R b-10-5 5:58:07
+     42 PD
+     48 R
+
+Sat Dec 12 07:43:13 UTC 2026
+74982
+74982 n2c48m24 E0-guard PD 0:00 4:00:00 (None)
+74977 n2c48m24 ood-jupyter R 2:05 5:57:55 b-10-5
+
+Sat Dec 12 07:43:30 UTC 2026
+74982 n2c48m24 E0-guard CF 0:09 3:59:51 b-10-9
+74977 n2c48m24 ood-jupyter R 2:22 5:57:38 b-10-5
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:43:21
+EndTime=2026-12-12T11:43:21
+NodeList=b-10-9
+
+Sat Dec 12 07:43:50 UTC 2026
+74982 n2c48m24 E0-guard CF 0:29 3:59:31 b-10-9
+74977 n2c48m24 ood-jupyter R 2:42 5:57:18 b-10-5
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:43:21
+EndTime=2026-12-12T11:43:21
+NodeList=b-10-9
+
+Sat Dec 12 07:44:10 UTC 2026
+74982 n2c48m24 E0-guard PD 0:00 4:00:00 (user env retrieval failed requeued held)
+74977 n2c48m24 ood-jupyter R 3:02 5:56:58 b-10-5
+JobState=PENDING
+Reason=user_env_retrieval_failed_requeued_held
+Restarts=1
+StartTime=2026-12-12T07:46:10
+EndTime=2026-12-12T11:46:10
+NodeList=
+State=IDLE+CLOUD+DRAIN+POWER_DOWN
+BootTime=2026-12-12T07:43:42
+SlurmdStartTime=2026-12-12T07:44:06
+
+JobName=E0-guard
+Priority=0
+Account=cs_gy_6923-2026fa
+JobState=PENDING
+Reason=user_env_retrieval_failed_requeued_held
+Requeue=1
+Restarts=1
+BatchFlag=2
+ExitCode=0:0
+SubmitTime=2026-12-12T07:44:09
+EligibleTime=2026-12-12T07:46:10
+Partition=n2c48m24
+NodeList=
+74982|REQUEUED|2026-12-12T07:44:08|2026-12-12T07:44:08|0|b-10-9|billing=24,cpu=24,mem=1G,node=1
+74982|PENDING|Unknown|Unknown|0|None assigned|
+ABSENT logs/74982.out
+ABSENT logs/g0-segment-74917.once
+74982 n2c48m24 E0-guard PD (user env retrieval failed requeued held)
+74977 n2c48m24 ood-jupyter R b-10-5
+SLURM_EXPORT_ENV=NONE
+idle% 4
+alloc# 1
+idle~ 187
+alloc 8
+2026-12-12T07:41:08 3:16
+2026-12-12T07:38:08 6:16
+2026-12-12T07:36:08 8:16
+2026-12-12T07:24:07 20:17
+
+Sat Dec 12 07:44:51 UTC 2026
+74982 n2c48m24 E0-guard PD (user env retrieval failed requeued held)
+74977 n2c48m24 ood-jupyter R b-10-5
+ls: cannot access 'logs/74982.out': No such file or directory
+ls: cannot access 'logs/g0-segment-74917.once': No such file or directory
+74915|n2c48m24|COMPLETED|2026-12-12T06:58:07|2026-12-12T07:04:10|363|b-10-4
+74959|n2c48m24|REQUEUED|2026-12-12T07:29:38|2026-12-12T07:29:38|0|b-10-8
+74959|n2c48m24|CANCELLED by <user>|None|2026-12-12T07:39:45|0|None assigned
+74977|n2c48m24|RUNNING|2026-12-12T07:41:08|Unknown|223|b-10-5
+74982|n2c48m24|REQUEUED|2026-12-12T07:44:08|2026-12-12T07:44:08|0|b-10-9
+74982|n2c48m24|PENDING|Unknown|Unknown|0|None assigned
+b-10-8 idle%
+b-10-9 idle%
+b-10-11 idle%
+2026-12-12T07:44:39 0:12
+2026-12-12T07:39:38 5:13
+2026-12-12T07:38:38 6:13
+2026-12-12T07:38:08 6:43
+2026-12-12T07:38:08 6:43
+Sat Dec 12 07:44:51 UTC 2026
+
+Sat Dec 12 07:45:06 UTC 2026
+Only pending 74982 cancellation requested
+74977 n2c48m24 ood-jupyter R b-10-5
+
+Sat Dec 12 07:45:14 UTC 2026
+74977 n2c48m24 ood-jupyter R b-10-5
+74982|n2c48m24|REQUEUED|0|2026-12-12T07:44:08|2026-12-12T07:44:08|b-10-9|billing=24,cpu=24,mem=1G,node=1
+74982|n2c48m24|CANCELLED by <user>|0|None|2026-12-12T07:45:06|None assigned|
+JobId=74982
+JobState=CANCELLED
+Reason=user_env_retrieval_failed_requeued_held
+Restarts=1
+EndTime=2026-12-12T07:45:06
+No prior guard entry, no GPU lock
+2026-12-12T07:41:08 4:07
+2026-12-12T07:38:08 7:07
+2026-12-12T07:36:08 9:07
+2026-12-12T07:24:07 21:08
+2026-12-12T07:13:07 32:08
+
+Sat Dec 12 07:45:22 UTC 2026
+74986
+74986 n2c48m24 E0-guard PD 0:00 4:00:00 (None)
+74977 n2c48m24 ood-jupyter R 4:14 5:55:46 b-10-5
+
+Sat Dec 12 07:45:31 UTC 2026
+74986 n2c48m24 E0-guard PD 0:00 4:00:00 (None)
+74977 n2c48m24 ood-jupyter R 4:23 5:55:37 b-10-5
+JobState=PENDING
+Reason=None
+Restarts=0
+StartTime=Unknown
+EndTime=Unknown
+NodeList=

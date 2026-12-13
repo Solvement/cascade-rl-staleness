@@ -1,0 +1,26 @@
+{
+  "kind": "DIAGNOSTIC_ONLY",
+  "version": "v1",
+  "job": 74165,
+  "seed": 42,
+  "arm": "R",
+  "source_sha256": "7425d8e344c9eb88b38719fffbfd007e0adfd1f61b3fc596949d3b15777f57b4",
+  "rollouts": [
+    {
+      "rollout": 1,
+      "first_step": 1,
+      "fresh_responses": 64,
+      "raw_reward_sum": 23,
+      "missing_or_invalid_box": 5,
+      "disagreements": []
+    },
+    {
+      "rollout": 2,
+      "first_step": 9,
+      "fresh_responses": 64,
+      "raw_reward_sum": 59,
+      "missing_or_invalid_box": 1,
+      "disagreements": []
+    }
+  ]
+}

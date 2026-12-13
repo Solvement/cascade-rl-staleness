@@ -1,0 +1,923 @@
+{
+  "benchmarks": {
+    "ifeval": {
+      "rows": 541,
+      "sha256": "e3da06a7d2b707305ffd8954407909e7a1a8aa7382bd4c0848fb5ab5ebcb20d3",
+      "source": [
+        "google-research/google-research",
+        "4f8b1d34ffe4f6440b4ed5a14af16b22699e8546"
+      ]
+    },
+    "ifbench": {
+      "rows": 300,
+      "sha256": "095e2ebae89e40421eb548c22f225245a4b77935cc9596a18459119724bfd7bf",
+      "source": [
+        "allenai/IFBench",
+        "36e538d6c7fd293a810c662db36f2e359f87855d"
+      ]
+    },
+    "math500": {
+      "rows": 500,
+      "sha256": "ad19fd0b54d41f6cfc133ca2053e94a169f4eb07df6d1702e97e1fd9ebcf44bd",
+      "source": [
+        "HuggingFaceH4/MATH-500",
+        "6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be"
+      ]
+    }
+  },
+  "split_id_intersections": {
+    "if_train.jsonl / if_holdout.jsonl": 0,
+    "if_train.jsonl / if_validation.jsonl": 0,
+    "if_train.jsonl / math_train.jsonl": 0,
+    "if_train.jsonl / math_holdout.jsonl": 0,
+    "if_train.jsonl / math_validation.jsonl": 0,
+    "if_holdout.jsonl / if_validation.jsonl": 0,
+    "if_holdout.jsonl / math_train.jsonl": 0,
+    "if_holdout.jsonl / math_holdout.jsonl": 0,
+    "if_holdout.jsonl / math_validation.jsonl": 0,
+    "if_validation.jsonl / math_train.jsonl": 0,
+    "if_validation.jsonl / math_holdout.jsonl": 0,
+    "if_validation.jsonl / math_validation.jsonl": 0,
+    "math_train.jsonl / math_holdout.jsonl": 0,
+    "math_train.jsonl / math_validation.jsonl": 0,
+    "math_holdout.jsonl / math_validation.jsonl": 0
+  },
+  "domains": {
+    "if": {
+      "candidate_rows": 14973,
+      "repeated_rows": 3,
+      "conflicting_prompts": 0,
+      "benchmark_exclusions": [],
+      "outputs": {
+        "train": 14514,
+        "holdout": 256,
+        "validation": 200
+      }
+    },
+    "math": {
+      "candidate_rows": 7483,
+      "repeated_rows": 2,
+      "conflicting_prompts": 1,
+      "benchmark_exclusions": [
+        {
+          "prompt_id": "f2a43d2d9ed6c8f3102503225695fb37523a37714fa582fe877be7a720fe8ab0",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/1102.json",
+              "match": "near",
+              "similarity": 0.905028
+            }
+          ]
+        },
+        {
+          "prompt_id": "63a5aa0790ca2321fb031a143e22570ab3742a3b327e52b78f615746bc5eea01",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/346.json",
+              "match": "near",
+              "similarity": 0.910714
+            }
+          ]
+        },
+        {
+          "prompt_id": "29263fa675d40852b1fd8ed6c206ecbe1622511de242b2b0293ee87650956ab2",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/966.json",
+              "match": "near",
+              "similarity": 0.95288
+            }
+          ]
+        },
+        {
+          "prompt_id": "43a8e87ecb6a1b154087accde3a9b715a9806b8890e49c66cc4a94d89ca91f38",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/1199.json",
+              "match": "near",
+              "similarity": 0.966746
+            }
+          ]
+        },
+        {
+          "prompt_id": "c3f2a7cd4327b6dd2998457eba085402688f563ef28ea59e1ceb9f8dab2a0e2c",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/283.json",
+              "match": "near",
+              "similarity": 0.91215
+            }
+          ]
+        },
+        {
+          "prompt_id": "ddf10ea5f90ebb48963125405c4a9b625f14060628ef4d5fe9b9ee6d2e8120f6",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/1060.json",
+              "match": "near",
+              "similarity": 0.9
+            }
+          ]
+        },
+        {
+          "prompt_id": "5fc4ada9aab6e9664c1592c9b22dcbcfc51c8bd2e72788492c2594573d122e7f",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/number_theory/533.json",
+              "match": "near",
+              "similarity": 0.933852
+            }
+          ]
+        },
+        {
+          "prompt_id": "a2331bf006b28cc91f7a068eadd71db89e5334f4e4c36df03ff2407ec85956c0",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/224.json",
+              "match": "near",
+              "similarity": 0.920635
+            }
+          ]
+        },
+        {
+          "prompt_id": "3f5553dc9e546981bb2379960d861d24bba4b6334c59dc333b384f5e0ccf65d9",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/279.json",
+              "match": "near",
+              "similarity": 0.955614
+            }
+          ]
+        },
+        {
+          "prompt_id": "9374759e287a8808760c6c8885fb5984135389e9a7919582aae30a1dc7e72bf1",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/1199.json",
+              "match": "near",
+              "similarity": 0.906173
+            }
+          ]
+        },
+        {
+          "prompt_id": "b57161f17f53ec8128a76ecb8d1ff11563417297d37452c1c6b83010e7d5cfb3",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/567.json",
+              "match": "near",
+              "similarity": 0.933333
+            }
+          ]
+        },
+        {
+          "prompt_id": "2e8e10f47eb7ca83caf4639b96438ffbddd68ce154aeba1684525ff40286d7ab",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/2036.json",
+              "match": "near",
+              "similarity": 0.955665
+            }
+          ]
+        },
+        {
+          "prompt_id": "e72f32253e0704f5fbdad491fcec74f034b49775c576292adde481fe5a64fa0b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/34.json",
+              "match": "near",
+              "similarity": 0.918033
+            }
+          ]
+        },
+        {
+          "prompt_id": "0b9f2b4dba498771e626566a948b14ab5e238f879085f2e5605720233da55010",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/807.json",
+              "match": "near",
+              "similarity": 0.932384
+            }
+          ]
+        },
+        {
+          "prompt_id": "2edad1f21931a5926d56fd6e4e33f32894e7ee4b1dd8095d2618063e9f4b7ece",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/1339.json",
+              "match": "near",
+              "similarity": 0.961039
+            }
+          ]
+        },
+        {
+          "prompt_id": "dc3dd1dc18c114349acb29375203c998b39570e8318ac8f2393c433b129465c2",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/65.json",
+              "match": "near",
+              "similarity": 0.953033
+            }
+          ]
+        },
+        {
+          "prompt_id": "0473efb80bb7a176b8508ad84e3d57ccfba15e94d4e055f2d00ad1e21b622a44",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/prealgebra/1044.json",
+              "match": "near",
+              "similarity": 0.913299
+            }
+          ]
+        },
+        {
+          "prompt_id": "87610df99068eb0fb2eff54cb7ceff585d858abdef6be78162189de19fce7201",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/779.json",
+              "match": "near",
+              "similarity": 0.956897
+            }
+          ]
+        },
+        {
+          "prompt_id": "60ec7e9375b391dba988f67b722d33ccac8d758afe73f2ec729575e01be02285",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/807.json",
+              "match": "near",
+              "similarity": 0.963504
+            }
+          ]
+        },
+        {
+          "prompt_id": "98e5bb0b1939d2e137a2e8dc820223424f3af5df28c6e3953f6569913e5d4165",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/1082.json",
+              "match": "near",
+              "similarity": 0.96875
+            }
+          ]
+        },
+        {
+          "prompt_id": "91166927e58ed20506184bf6debc3ea5d5759d504f8660ace3299971e33c8548",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/71.json",
+              "match": "near",
+              "similarity": 0.978022
+            }
+          ]
+        },
+        {
+          "prompt_id": "2f21eadfb79e364ffbec74cc259ca650ec4a5652297ac49f51a8e2301ef5ba3c",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/224.json",
+              "match": "near",
+              "similarity": 0.925532
+            }
+          ]
+        },
+        {
+          "prompt_id": "4806a400179329b2a3280fb9172d65ac36f7cdcde6c5e760daa9b34504101cec",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/452.json",
+              "match": "near",
+              "similarity": 0.935252
+            }
+          ]
+        },
+        {
+          "prompt_id": "4dc66e30170efc3cac4f05aa42fabfd0dcc6ccf857bbbd0216e16b895236f6e6",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/178.json",
+              "match": "near",
+              "similarity": 0.930818
+            }
+          ]
+        },
+        {
+          "prompt_id": "9476104b69bbf0d51ed8243c829654f4fc32781e4b688d51cef6075c7d30e9f0",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/96.json",
+              "match": "near",
+              "similarity": 0.974537
+            }
+          ]
+        },
+        {
+          "prompt_id": "268cdc0c44671ac4111ea480af946e6a24fbaa9303bb2a522be555307cc15587",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/1714.json",
+              "match": "near",
+              "similarity": 0.920635
+            }
+          ]
+        },
+        {
+          "prompt_id": "52cf41d4641fb60fa01562b032d0afb12d2570a9de61ec1c4747ecb6bbba9a73",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/1217.json",
+              "match": "near",
+              "similarity": 0.930233
+            },
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/199.json",
+              "match": "near",
+              "similarity": 0.930233
+            }
+          ]
+        },
+        {
+          "prompt_id": "6a7c3ff2b7e4a6eb1055b75ea32f0b93f8e3f60498c311199c84b03cb2232989",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/71.json",
+              "match": "near",
+              "similarity": 0.902857
+            }
+          ]
+        },
+        {
+          "prompt_id": "85cc8db6d84102e412415c849191943a03afc6b3db98accdcd1cdda965f56d87",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/1422.json",
+              "match": "near",
+              "similarity": 0.989247
+            }
+          ]
+        },
+        {
+          "prompt_id": "9a105663b35c723cd888cc57a2da26cebeabf6576771c752830c95aea1f7f67e",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/819.json",
+              "match": "near",
+              "similarity": 0.980926
+            }
+          ]
+        },
+        {
+          "prompt_id": "110b410a8491e4132827f6d66541147451238cc13534ae2551369d5363f3500d",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/761.json",
+              "match": "near",
+              "similarity": 0.961538
+            }
+          ]
+        },
+        {
+          "prompt_id": "0ad210d5a5996e49a41d790e3008f0b2878d31a21fd155d34c1cb749df2f512b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/prealgebra/1003.json",
+              "match": "near",
+              "similarity": 0.980815
+            }
+          ]
+        },
+        {
+          "prompt_id": "d1591d6791007999b52e711fd564aa041dd6740d1ea00dbf532a64a9de681386",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/1105.json",
+              "match": "near",
+              "similarity": 0.937931
+            }
+          ]
+        },
+        {
+          "prompt_id": "4723e28e4e0ff356d1b6595863f3c66e9d51f5c93daff7c4a4701149710909db",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/283.json",
+              "match": "near",
+              "similarity": 0.980981
+            }
+          ]
+        },
+        {
+          "prompt_id": "a6c9efecbae5c13aa7c500ca3d5f760b519c564412ef98e5121b521946d87a58",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/351.json",
+              "match": "near",
+              "similarity": 0.944882
+            }
+          ]
+        },
+        {
+          "prompt_id": "522c4dfb6439565ba522089bf7e38c3f4eabbae1fbc4f35ae51ecd35e7655a61",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/807.json",
+              "match": "near",
+              "similarity": 0.977612
+            }
+          ]
+        },
+        {
+          "prompt_id": "899d5fefbf7538f71bade4ff8b5f8267fc59f4bdbe6cdf9ad96e4b7fad2e374f",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/283.json",
+              "match": "near",
+              "similarity": 0.91954
+            }
+          ]
+        },
+        {
+          "prompt_id": "368b128b12ee5b40544fee2ca018997a8ff9dc9a4ae686eaa5c408235469fc5d",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/819.json",
+              "match": "near",
+              "similarity": 0.937669
+            }
+          ]
+        },
+        {
+          "prompt_id": "ef2122f879897ee6b2375248eb1881b205b697406589ea0124173e3971514350",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/499.json",
+              "match": "near",
+              "similarity": 0.97619
+            }
+          ]
+        },
+        {
+          "prompt_id": "cb0b174b8d22e0cf062b5a7cb62734afd1641f057e3741d7c09b53c9e7112612",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/1247.json",
+              "match": "near",
+              "similarity": 0.954248
+            }
+          ]
+        },
+        {
+          "prompt_id": "df79b2c455a137a1955ec5b524e79315e7d10539ce6227aaf6f341094605f001",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/1578.json",
+              "match": "near",
+              "similarity": 0.967359
+            }
+          ]
+        },
+        {
+          "prompt_id": "25e0fbc7206c7ce5851c467ef6f7ccd82f22b5c6735c935d12043cff198f8602",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/170.json",
+              "match": "near",
+              "similarity": 0.953271
+            }
+          ]
+        },
+        {
+          "prompt_id": "4a630ded5d194ba68ed63ffb245420adab716342634e88a74bc29f401b95e157",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/615.json",
+              "match": "near",
+              "similarity": 0.916084
+            }
+          ]
+        },
+        {
+          "prompt_id": "62cea21e831f850cf645fbb3583568d0f0e94c90c478a3c6a91726ce2f87c53e",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/1199.json",
+              "match": "near",
+              "similarity": 0.966746
+            }
+          ]
+        },
+        {
+          "prompt_id": "ab53d3fcf1bc2a1a448c7b4d0bdd474e44d4f9f7578c51006e1b8d46734d103b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/807.json",
+              "match": "near",
+              "similarity": 0.928058
+            }
+          ]
+        },
+        {
+          "prompt_id": "857c6af3d6a434fca1a7bc6ad99c4c63b8dfe83f6a36fa4256666a8e40519271",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/807.json",
+              "match": "near",
+              "similarity": 0.963504
+            }
+          ]
+        },
+        {
+          "prompt_id": "edc6025c29a21036aec9b67315f056470702b52c9cd837d36f07bac8d6f5ac72",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/71.json",
+              "match": "near",
+              "similarity": 0.989011
+            }
+          ]
+        },
+        {
+          "prompt_id": "73d92db15d3dba6bd160477e53114e267b379d487834d10b91e6d151c9e19b0a",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/452.json",
+              "match": "near",
+              "similarity": 0.941634
+            }
+          ]
+        },
+        {
+          "prompt_id": "3ab72b964c4f56c6d6029757f778b5deb3d05ac22d0363795b7324bce01626e7",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/1060.json",
+              "match": "near",
+              "similarity": 0.905983
+            }
+          ]
+        },
+        {
+          "prompt_id": "c20ca4abb89a0940b19b538605075660d1c0150cbec59f93c4652455aa79292c",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/2430.json",
+              "match": "near",
+              "similarity": 0.925795
+            }
+          ]
+        },
+        {
+          "prompt_id": "3bc5bf13f29b35f2bcbccc4521bce7992c61a88c8a9109a41426dd060313d45b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/803.json",
+              "match": "near",
+              "similarity": 0.985075
+            }
+          ]
+        },
+        {
+          "prompt_id": "81f2af3d199b4fb72262673a4cca9ac70752d562d18b8f648ad9c6f5ae7944ce",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/1797.json",
+              "match": "near",
+              "similarity": 0.921348
+            }
+          ]
+        },
+        {
+          "prompt_id": "6d681910d5f335d98fabc675202d9a79df5ad80ef4fa00c243152b74e7f64e2c",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/819.json",
+              "match": "near",
+              "similarity": 0.917772
+            }
+          ]
+        },
+        {
+          "prompt_id": "15b8556d6f9e5e1c85a49aa96cf523b4f21f9644f09317b72dda21096256fe7e",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/224.json",
+              "match": "near",
+              "similarity": 0.93617
+            }
+          ]
+        },
+        {
+          "prompt_id": "ca2c97c0ae95ea1d4c3ccfd35c5452d3511b65ef8389e6f76338a52f0d9f8e04",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/2277.json",
+              "match": "near",
+              "similarity": 0.90301
+            }
+          ]
+        },
+        {
+          "prompt_id": "872f1f6c22580b24587f9b83beebf8efbd0333a917b48401314edd392af24e53",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/geometry/947.json",
+              "match": "near",
+              "similarity": 0.991597
+            }
+          ]
+        },
+        {
+          "prompt_id": "cf003d8f308b489d2bd9af9e0e4d9bb135ddff0830387e14e648d2932d1367a3",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/285.json",
+              "match": "near",
+              "similarity": 0.99
+            }
+          ]
+        },
+        {
+          "prompt_id": "57c3c6a12e3f29d39fac31305c04abff5c32d6c513d38797a45b2a9038f58c70",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/695.json",
+              "match": "near",
+              "similarity": 0.941176
+            }
+          ]
+        },
+        {
+          "prompt_id": "939395b339fb0bae9aaf7d979c041f0b750cd823e2b0c625fbed425a2c566aa5",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/number_theory/466.json",
+              "match": "near",
+              "similarity": 0.981818
+            }
+          ]
+        },
+        {
+          "prompt_id": "f95d9b3c95bcbf5f991ab25776e57731ce8b8d09a1b6462274391bfdbdfed9e3",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/621.json",
+              "match": "near",
+              "similarity": 0.903846
+            }
+          ]
+        },
+        {
+          "prompt_id": "d7b2fa0d36eb10206fd23f8b059b37f9f29579d8f954abec0cd94925794fc783",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/intermediate_algebra/190.json",
+              "match": "near",
+              "similarity": 0.923077
+            }
+          ]
+        },
+        {
+          "prompt_id": "bb430cf628565a6d8527b27fa60b45343a543373fdff02947a7b88ad9e7cce9d",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/452.json",
+              "match": "near",
+              "similarity": 0.919708
+            }
+          ]
+        },
+        {
+          "prompt_id": "aa7a3eaca3b7c829e560d939bf0c06c9d591a779b1507ee2b8f189e90e24c0b6",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/668.json",
+              "match": "near",
+              "similarity": 0.934426
+            }
+          ]
+        },
+        {
+          "prompt_id": "c8d04e79d73b1dbdd547d6bcd1361219a3fa87dd46aa0e777d5cc55db676cd09",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/351.json",
+              "match": "near",
+              "similarity": 0.929134
+            }
+          ]
+        },
+        {
+          "prompt_id": "1a78f4ad231f38cd246c6f4c47ba529dbe2ef678aad596c7e34222f5e484576c",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/2430.json",
+              "match": "near",
+              "similarity": 0.975089
+            }
+          ]
+        },
+        {
+          "prompt_id": "30fb26935e6aed5b5d784cd61105cbd8544a28557fd465dc9506f6a9d5e760e3",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/1199.json",
+              "match": "near",
+              "similarity": 0.966746
+            }
+          ]
+        },
+        {
+          "prompt_id": "86a1eec695c2ded0d2ce03f7ac5bf8f0214748f7c3cae545f2cb356770033b17",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/819.json",
+              "match": "near",
+              "similarity": 0.932615
+            }
+          ]
+        },
+        {
+          "prompt_id": "31104fa66af5a8aea33969221e9661de62691972acc61bc33068a65aceba89ed",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/452.json",
+              "match": "near",
+              "similarity": 0.916968
+            }
+          ]
+        },
+        {
+          "prompt_id": "4e314a958092ec96ec4bf4ff63e9be48a77c6c2ff462250818d93eb3f17c5375",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/1332.json",
+              "match": "near",
+              "similarity": 0.901804
+            }
+          ]
+        },
+        {
+          "prompt_id": "88a40178696a61cf4dfc7b40cc21fffab43d8e772b3dbb71e23774ec0e4f5b67",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/1060.json",
+              "match": "near",
+              "similarity": 0.915254
+            }
+          ]
+        },
+        {
+          "prompt_id": "bdfe3a6dc94e752e028cf86ad94054355e3e4197a58c5559aec78a246401947e",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/659.json",
+              "match": "near",
+              "similarity": 0.948454
+            }
+          ]
+        },
+        {
+          "prompt_id": "4cdd93fc06db70b1b3ad3282bfbd9d0744747e40069dd16695ef4f92162085f2",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/counting_and_probability/1060.json",
+              "match": "near",
+              "similarity": 0.915254
+            }
+          ]
+        },
+        {
+          "prompt_id": "48df5bdb8983bb06126aa455c2fb752a405983733ebd55271a07c53c9fd81d8b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/96.json",
+              "match": "near",
+              "similarity": 0.959444
+            }
+          ]
+        },
+        {
+          "prompt_id": "a997ecc00c5b05b239e2c9f45f8b1162656749b12f2766b69141010eaa522e7b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/873.json",
+              "match": "near",
+              "similarity": 0.933333
+            }
+          ]
+        },
+        {
+          "prompt_id": "f3eb0a962487cc740e30e1fb4064c75857efad3ed21140469a466fdfba25939b",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/356.json",
+              "match": "near",
+              "similarity": 0.949749
+            }
+          ]
+        },
+        {
+          "prompt_id": "2d62cfd079d4403f1f181c7a3b14617c2a0373922fa04f3ee144892a3071de1f",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/precalculus/398.json",
+              "match": "near",
+              "similarity": 0.962025
+            }
+          ]
+        },
+        {
+          "prompt_id": "af4eb00ecda4e5a583f4a747e85c6ea48ed130364c053d2bb73f41a7575f39ed",
+          "matches": [
+            {
+              "benchmark": "math500",
+              "id": "test/algebra/425.json",
+              "match": "near",
+              "similarity": 0.955224
+            }
+          ]
+        }
+      ],
+      "outputs": {
+        "train": 6947,
+        "holdout": 256,
+        "validation": 200
+      }
+    }
+  }
+}

@@ -1,0 +1,199 @@
+Sat Dec 12 07:08:29 UTC 2026
+74903 ood-jupyter R 20:22 5:39:38 b-10-11
+gres/gpu=18000
+gres/gpu=842
+74915|COMPLETED|363|b-10-4
+74917|REQUEUED|115|b-19-85
+drain! 1 gpu:a100:1 12 85000
+idle% 2 gpu:a100:1 12 85000
+alloc# 1 gpu:a100:1 12 85000
+idle~ 338 gpu:a100:1 12 85000
+alloc 58 gpu:a100:1 12 85000
+2026-12-12T08:02:37 b-19-66 5:52 R
+2026-12-12T08:51:34 b-19-197 10:16:55 R
+2026-12-12T08:56:36 b-19-22 1:41:53 R
+2026-12-12T09:04:07 b-19-2 4:22 R
+2026-12-12T09:42:36 b-19-4 3:25:53 R
+2026-12-12T10:31:07 b-19-3 37:22 R
+2026-12-12T10:34:36 b-19-87 2:33:53 R
+2026-12-12T10:43:37 b-19-26 2:24:52 R
+2026-12-12T10:47:07 b-19-21 21:22 R
+JobRequeue              = 1
+JobSubmitPlugins        = lua
+ResumeTimeout           = 600 sec
+SlurmctldParameters     = idle_on_node_suspend,enable_configless,cloud_dns
+SuspendTime             = 300 sec
+SuspendTimeout          = 180 sec
+
+Sat Dec 12 07:09:22 UTC 2026
+DefaultTime=NONE
+MaxNodes=UNLIMITED
+MaxTime=UNLIMITED
+Nodes=b-19-[1-400]
+SuspendTimeout=GLOBAL
+SuspendTime=GLOBAL
+PowerDownOnIdle=NO
+EpilogSlurmctld[0]      = /opt/slurm/scripts/epilog_suspend.sh
+JobRequeue              = 1
+ResumeProgram           = /bin/true
+SchedulerParameters     = partition_job_depth=50,max_rpc_cnt=400,sched_min_interval=50000,batch_sched_del
+SlurmctldParameters     = idle_on_node_suspend,enable_configless,cloud_dns
+SuspendProgram          = /opt/slurm/scripts/suspend.py
+State=IDLE+CLOUD+POWERING_DOWN
+LastBusyTime=2026-12-12T07:08:41
+Reason=73628 finishing [slurm@2026-12-12T07:08:41]
+b-19-12 idle% 74925 finishing
+b-19-66 idle% 73628 finishing
+b-19-75 idle% 74893 finishing
+b-19-81 alloc# none
+b-19-88 idle% 74890 finishing
+2026-12-12T08:51:34 b-19-197 10:17:48 R
+2026-12-12T08:56:36 b-19-22 1:42:46 R
+2026-12-12T09:04:07 b-19-2 5:15 R
+2026-12-12T09:42:36 b-19-4 3:26:46 R
+
+Sat Dec 12 07:09:37 UTC 2026
+Single GPU rows & seconds 51 5704
+74903 ood-jupyter R 21:30 5:38:30
+
+Sat Dec 12 07:10:11 UTC 2026
+DefaultTime=NONE
+MaxTime=UNLIMITED
+PriorityTier=1
+OverSubscribe=EXCLUSIVE
+State=UP
+TRES=cpu=4800,mem=4700000M,node=200,billing=4800
+JobState=RUNNING
+Restarts=0
+TimeLimit=06:00:00
+EndTime=2026-12-12T12:48:07
+State=ALLOCATED+CLOUD 54
+State=ALLOCATED+CLOUD+NOT_RESPONDING+POWERING_UP 2
+State=IDLE+CLOUD+DRAIN+POWER_DOWN 1
+State=IDLE+CLOUD+POWERED_DOWN 337
+State=IDLE+CLOUD+POWERING_DOWN 6
+54
+State=IDLE+CLOUD+POWERING_DOWN
+BootTime=2026-12-12T07:02:01
+SlurmdStartTime=2026-12-12T07:02:21
+LastBusyTime=2026-12-12T07:08:41
+Reason=73628
+
+Sat Dec 12 07:10:57 UTC 2026
+EpilogSlurmctld[0]      = /opt/slurm/scripts/epilog_suspend.sh
+PrologSlurmctld[0]      = /opt/slurm/scripts/prolog_resume.sh
+ResumeProgram           = /bin/true
+SchedulerType           = sched/backfill
+SlurmctldParameters     = idle_on_node_suspend,enable_configless,cloud_dns
+SuspendProgram          = /opt/slurm/scripts/suspend.py
+SuspendTime             = 300 sec
+b-19-12 idle% 74925 finishing
+b-19-21 idle% 74891 finishing
+b-19-22 idle% 74822 finishing
+b-19-33 alloc# none
+b-19-47 alloc# none
+b-19-66 idle% 73628 finishing
+b-19-70 idle% 74023 finishing
+b-19-74 alloc# none
+State=IDLE+CLOUD+POWERING_DOWN
+BootTime=2026-12-12T07:02:01
+SlurmdStartTime=2026-12-12T07:02:21
+LastBusyTime=2026-12-12T07:08:41
+Reason=73628
+74903 R 22:50 5:37:10
+
+Sat Dec 12 07:11:20 UTC 2026
+AllowQos=ALL
+MaxNodes=UNLIMITED
+Nodes=b-19-[1-400]
+OverSubscribe=EXCLUSIVE
+State=UP
+SuspendTime=GLOBAL
+PowerDownOnIdle=NO
+State=IDLE+CLOUD+POWERING_DOWN
+BootTime=2026-12-12T05:25:54
+SlurmdStartTime=2026-12-12T05:26:14
+LastBusyTime=2026-12-12T07:10:12
+Reason=74822
+2026-12-12T07:11:07|b-19-10|2026-12-12T07:41:07
+2026-12-11T20:51:34|b-19-197|2026-12-12T08:51:34
+2026-12-12T07:04:07|b-19-2|2026-12-12T09:04:07
+2026-12-12T03:42:36|b-19-4|2026-12-12T09:42:36
+2026-12-12T06:31:07|b-19-3|2026-12-12T10:31:07
+2026-12-12T04:34:36|b-19-87|2026-12-12T10:34:36
+
+2026-12-12T07:12:23.729168 {'idle%': 9, 'alloc': 52, 'idle~': 329, 'drain#': 6, 'alloc#': 4} {'not ready': 348, 'unstable or short observation': 1, 'previous unsuccessful allocation': 23}
+28 candidates [('b-19-197', '2026-12-12T08:51:34'), ('b-19-2', '2026-12-12T09:04:07'), ('b-19-4', '2026-12-12T09:42:36'), ('b-19-3', '2026-12-12T10:31:07'), ('b-19-179', '2026-12-12T11:02:07')]
+Daemon to job start in seconds [3, 3, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 10, 10, 11, 11, 12, 13, 13, 14, 14, 15, 15, 16, 16, 16, 17, 17, 18, 18, 19, 19, 21, 23, 26, 27, 27, 30]
+Excluded b-19-[1,5-6,10,12,16-17,20-24,26-28,30-37,40-44,47-48,50-66,68-93,95-121,123-172,174,176-177,181-196,198-400]
+Failed b-19-[10,12,17,20,23-24,26-27,30-31,33-37,42,44,47-48,50,54-56,58-61,64-65,68-78,80,82,84-87,89-92,95,97,99-102,106,110,112-113,118-119,123-124,128-129,131,137,140,142,147,149-150,154,157,159-161,165,177,189,194]
+Candidate IDs 2,3,4,7,8,9,11,13,14,15,18,19,25,29,38,39,45,46,49,67,94,122,173,175,178,179,180,197
+Sat Dec 12 07:12:32 UTC 2026
+
+Sat Dec 12 07:12:44 UTC 2026
+sbatch --test-only --no-requeue --begin=now+240 --deadline=2026-12-12T12:22:00 --time=03:08:00 --nodes=1 --ntasks=1 --cpus-per-task=8 --mem=64G --account=cs_gy_6923-2026fa --partition=c12m85-a100-1 --gres=gpu:1 --exclude=b-19-[1,5-6,10,12,16-17,20-24,26-28,30-37,40-44,47-48,50-66,68-93,95-121,123-172,174,176-177,181-196,198-400] -J E0-diagnostics hpc/gpu.sbatch bash hpc/diagnostics.sh train timing filter
+sbatch: Job 74945 to start at 2026-12-12T09:37:34 a using 12 processors on nodes b-19-197 in partition c12m85-a100-1
+test-only rc=0
+74903 R 24:37 5:35:23 b-10-11
+
+Sat Dec 12 07:12:57 UTC 2026
+b-19-197|RUNNING|2026-12-11T20:51:34|2026-12-12T08:51:34|10:21:23|1
+NodeName=b-19-197
+State=ALLOCATED+CLOUD
+Partitions=c12m85-a100-1
+BootTime=2026-12-11T20:51:00
+SlurmdStartTime=2026-12-11T20:51:24
+LastBusyTime=2026-12-11T20:51:24
+CfgTRES=cpu=12,mem=85000M,billing=12,gres/gpu=1
+AllocTRES=cpu=12,mem=64G,gres/gpu=1
+NodeName=b-19-66
+State=IDLE+CLOUD+DRAIN+POWER_DOWN+NOT_RESPONDING+POWERING_UP
+BootTime=2026-12-12T07:02:01
+SlurmdStartTime=2026-12-12T07:02:21
+LastBusyTime=2026-12-12T07:12:03
+NodeName=b-19-22
+State=IDLE+CLOUD+POWERING_DOWN
+BootTime=2026-12-12T05:25:54
+SlurmdStartTime=2026-12-12T05:26:14
+LastBusyTime=2026-12-12T07:10:12
+74903 ood-jupyter R 24:50 5:35:10
+
+Sat Dec 12 07:13:14 UTC 2026
+b-19-66
+   State=IDLE+CLOUD+DRAIN+POWER_DOWN+NOT_RESPONDING+POWERING_UP
+   LastBusyTime=2026-12-12T07:12:03 ResumeAfterTime=None
+   Reason=74940 finishing [2026-12-12T07:12:04]
+b-19-22
+   State=IDLE+CLOUD+POWERING_DOWN
+   LastBusyTime=2026-12-12T07:10:12 ResumeAfterTime=None
+   Reason=74822 finishing [2026-12-12T07:10:12]
+b-19-85
+   State=IDLE+CLOUD+POWERED_DOWN
+   LastBusyTime=Unknown ResumeAfterTime=None
+   Reason=74917 finishing [2026-12-12T07:04:04]
+b-19-197
+   State=ALLOCATED+CLOUD
+   LastBusyTime=2026-12-11T20:51:24 ResumeAfterTime=None
+74903 ood-jupyter R 25:07 5:34:53
+gres/gpu=18000
+gres/gpu=842
+9785ed57f98984fa74a910afeadac09acafacab1278800b7022bfccc62c9a724  logs/warm-74917/scope.json
+01ae7c7949d7a47836e013c6a6d656e5529fd7dfd80d1027494e4e1c12d52d46  logs/warm-74917/test-only.txt
+
+Sat Dec 12 07:13:50 UTC 2026
+    400 (null)|(null)|gpu:a100:1
+MaxNodes=UNLIMITED
+MaxTime=UNLIMITED
+Nodes=b-19-[1-400]
+OverSubscribe=EXCLUSIVE
+PreemptMode=OFF
+State=UP
+SuspendTime=GLOBAL
+PowerDownOnIdle=NO
+74903 R 25:43 5:34:17
+allocated 51 5704
+NodeName=b-19-66
+State=IDLE+CLOUD+DRAIN+POWER_DOWN+NOT_RESPONDING+POWERING_UP
+BootTime=2026-12-12T07:02:01
+SlurmdStartTime=2026-12-12T07:02:21
+LastBusyTime=2026-12-12T07:12:03

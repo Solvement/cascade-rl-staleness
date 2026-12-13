@@ -1,0 +1,7 @@
+Offline diagnostic, no training. Hub=1 Transformers=1
+Python network guard active
+Python network guard active
+Offline local-base round trip 392 unchanged adapter tensors
+Python network guard active
+Python network guard active
+All reloaded weights agree with the original diagnostic merge

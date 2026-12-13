@@ -1,0 +1,199 @@
+Sat Dec 12 06:59:33 UTC 2026
+74917 E0-diagnostics PD 0:00 3:10:00 (BeginTime)
+74903 ood-jupyter R 11:26 5:48:34 b-10-11
+74915 E0-guard R 1:26 1:58:34 b-10-4
+Deferred until Sat Dec 12 07:02:09 UTC 2026
+Guard armed job=74917 state=PENDING restarts=0 Sat Dec 12 06:58:09 UTC 2026
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 06:58:39 UTC 2026
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 06:59:09 UTC 2026
+Account=cs_gy_6923-2026fa
+JobState=PENDING
+Reason=BeginTime
+Requeue=1
+Restarts=0
+TimeLimit=03:10:00
+EligibleTime=2026-12-12T07:02:09
+StartTime=2026-12-12T07:02:09
+Partition=c12m85-a100-1
+NodeList=
+ReqTRES=cpu=8,mem=64G,node=1,billing=8,gres/gpu=1
+TresPerNode=gres/gpu:1
+
+Sat Dec 12 07:00:24 UTC 2026
+74917 E0-diagnostics PD 0:00 (BeginTime)
+74903 ood-jupyter R 12:17 b-10-11
+74915 E0-guard R 2:17 b-10-4
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 06:59:39 UTC 2026
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 07:00:09 UTC 2026
+      4 CF
+     57 PD
+     56 R
+2026-12-12T06:58:37 1:47
+2026-12-12T06:58:37 1:47
+2026-12-12T06:57:37 2:47
+2026-12-12T06:56:37 3:47
+idle% 20
+alloc# 4
+idle~ 320
+alloc 56
+
+Sat Dec 12 07:00:59 UTC 2026
+74898|n2c48m24|REQUEUED|2026-12-12T06:44:07|2|b-10-2|0:0
+74898.batch||CANCELLED|2026-12-12T06:44:07|3|b-10-2|
+74898|n2c48m24|CANCELLED by <user>|None|0|None assigned|0:0
+74903|n2c48m24|RUNNING|2026-12-12T06:48:07|772|b-10-11|0:0
+74903.batch||RUNNING|2026-12-12T06:48:07|772|b-10-11|0:0
+74915|n2c48m24|RUNNING|2026-12-12T06:58:07|172|b-10-4|0:0
+74915.batch||RUNNING|2026-12-12T06:58:07|172|b-10-4|0:0
+74917|c12m85-a100-1|PENDING|Unknown|0|None assigned|0:0
+gres/gpu=18000
+gres/gpu=840
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 07:00:09 UTC 2026
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 07:00:39 UTC 2026
+EndTime=2026-12-12T12:48:07
+
+Sat Dec 12 07:01:53 UTC 2026
+74917 E0-diagnostics PD 0:00 3:10:00 (BeginTime)
+74903 ood-jupyter R 13:46 5:46:14 b-10-11
+74915 E0-guard R 3:46 1:56:14 b-10-4
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 07:01:39 UTC 2026
+2026-12-12T07:01:37 0:16
+2026-12-12T07:01:07 0:46
+2026-12-12T06:58:37 3:16
+2026-12-12T06:58:37 3:16
+
+Sat Dec 12 07:02:15 UTC 2026
+74917 E0-diagnostics CF 0:06 b-19-85
+74903 ood-jupyter R 14:08 b-10-11
+74915 E0-guard R 4:08 b-10-4
+Guard live job=74917 state=PENDING restarts=0 Sat Dec 12 07:01:39 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:02:09 UTC 2026
+74917|RUNNING|2026-12-12T07:02:09|6|b-19-85|0:0
+
+Sat Dec 12 07:02:24 UTC 2026
+NodeName=b-19-85
+CPUAlloc=12
+Gres=gpu:a100:1
+RealMemory=85000
+State=ALLOCATED+CLOUD+NOT_RESPONDING+POWERING_UP
+BootTime=2026-12-12T06:50:49
+SlurmdStartTime=2026-12-12T06:51:10
+CfgTRES=cpu=12,mem=85000M,billing=12,gres/gpu=1
+AllocTRES=cpu=12,mem=64G,gres/gpu=1
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+TimeLimit=03:10:00
+StartTime=2026-12-12T07:02:09
+EndTime=2026-12-12T10:12:09
+BatchHost=b-19-85
+AllocTRES=cpu=12,mem=64G,node=1,billing=12,gres/gpu=1
+no-batch-log
+
+Sat Dec 12 07:03:04 UTC 2026
+74917 E0-diagnostics CF 0:55 b-19-85
+74903 ood-jupyter R 14:57 b-10-11
+74915 E0-guard R 4:57 b-10-4
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:02:09 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:02:39 UTC 2026
+74917|RUNNING|2026-12-12T07:02:09|56|b-19-85|0:0
+State=ALLOCATED+CLOUD+NOT_RESPONDING+POWERING_UP
+BootTime=2026-12-12T06:50:49
+SlurmdStartTime=2026-12-12T06:51:10
+
+Sat Dec 12 07:03:39 UTC 2026
+74917 E0-diagnostics CF 1:30 b-19-85
+74903 ood-jupyter R 15:32 b-10-11
+74915 E0-guard R 5:32 b-10-4
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:02:39 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:03:09 UTC 2026
+74917|RUNNING|2026-12-12T07:02:09|90|b-19-85|0:0
+State=ALLOCATED+CLOUD+NOT_RESPONDING+POWERING_UP
+BootTime=2026-12-12T06:50:49
+SlurmdStartTime=2026-12-12T06:51:10
+
+Sat Dec 12 07:04:03 UTC 2026
+74917 E0-diagnostics CF 1:54 b-19-85
+74903 ood-jupyter R 15:56 b-10-11
+74915 E0-guard R 5:56 b-10-4
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:03:09 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:03:39 UTC 2026
+74917|RUNNING|2026-12-12T07:02:09|115|b-19-85|0:0
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+EligibleTime=2026-12-12T07:02:09
+NodeList=b-19-85
+   State=ALLOCATED+CLOUD+NOT_RESPONDING+POWERING_UP ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+
+Sat Dec 12 07:04:14 UTC 2026
+74903 ood-jupyter R 16:07 b-10-11
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:03:39 UTC 2026
+Stopping forced provisioning retry 74917 Sat Dec 12 07:04:09 UTC 2026
+74917|REQUEUED|2026-12-12T07:02:09|115|b-19-85|0:0
+74917|CANCELLED by <user>|None|0|None assigned|0:0
+JobState=CANCELLED
+Reason=BeginTime
+Restarts=1
+EligibleTime=2026-12-12T07:06:05
+NodeList=
+   State=IDLE+CLOUD+POWERING_DOWN ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   Reason=74917 finishing [slurm@2026-12-12T07:04:04]
+
+Sat Dec 12 07:04:26 UTC 2026
+74903 ood-jupyter R 16:19 5:43:41 b-10-11
+74915|COMPLETED|2026-12-12T06:58:07|2026-12-12T07:04:10|363|b-10-4|0:0
+74915.batch|COMPLETED|2026-12-12T06:58:07|2026-12-12T07:04:10|363|b-10-4|0:0
+74915.extern|COMPLETED|2026-12-12T06:58:07|2026-12-12T07:04:10|363|b-10-4|0:0
+74917|REQUEUED|2026-12-12T07:02:09|2026-12-12T07:04:04|115|b-19-85|0:0
+74917|CANCELLED by <user>|None|2026-12-12T07:04:10|0|None assigned|0:0
+E0 rows 51 seconds 5704
+gres/gpu=18000
+gres/gpu=842
+ABSENT logs/74917.out
+ABSENT logs/74917.gpu.csv
+ABSENT runs/g0-74917
+ABSENT runs/b0-time-74917
+ABSENT data/math_filtered*
+
+Sat Dec 12 07:04:44 UTC 2026
+   State=IDLE+CLOUD+POWERING_DOWN ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   BootTime=2026-12-12T06:50:49 SlurmdStartTime=2026-12-12T06:51:10
+   Reason=74917 finishing [slurm@2026-12-12T07:04:04]
+      2 CF
+     50 PD
+     57 R
+2026-12-12T07:04:38 0:06
+2026-12-12T07:04:37 0:07
+2026-12-12T07:04:07 0:37
+2026-12-12T07:02:37 2:07
+idle% 10
+alloc# 2
+idle~ 331
+alloc 57
+74903 R b-10-11
+gres/gpu=18000
+gres/gpu=842
+JobState=CANCELLED
+Reason=BeginTime
+Restarts=1
+ExitCode=0:0
+EndTime=2026-12-12T07:04:10
+
+Sat Dec 12 07:04:55 UTC 2026
+74917|REQUEUED|BeginTime||115|billing=12,cpu=12,gres/gpu=1,mem=64G,node=1
+74917|CANCELLED by <user>|None||0|
+JobRequeue              = 1
+JobSubmitPlugins        = lua
+ResumeRate              = 0 nodes/min
+ResumeTimeout           = 600 sec
+SchedulerType           = sched/backfill
+SlurmctldTimeout        = 300 sec
+SuspendTime             = 300 sec
+SuspendTimeout          = 180 sec
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:02:09 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:02:39 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:03:09 UTC 2026
+Guard live job=74917 state=CONFIGURING restarts=0 Sat Dec 12 07:03:39 UTC 2026
+Stopping forced provisioning retry 74917 Sat Dec 12 07:04:09 UTC 2026
+74903 ood-jupyter R b-10-11 5:43:12

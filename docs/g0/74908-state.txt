@@ -1,0 +1,233 @@
+Sat Dec 12 06:51:36 UTC 2026
+Own jobs (ID|partition|name|state|elapsed|left|node or reason)
+74903|n2c48m24|ood-jupyter|R|3:29|5:56:31|b-10-11
+User|GrpTRESMins|GrpTRESRaw|TRESRunMins
+<user>|cpu=360000,gres/gpu=18000|cpu=22888,mem=54150145,energy=0,node=1373,billing=22888,fs/disk=0,vmem=0,pages=0,gres/gpu=840,gres/gpumem=0,gres/gpuutil=0|cpu=8969,mem=9768036,energy=0,node=383,billing=8969,fs/disk=0,vmem=0,pages=0,gres/gpu=19,gres/gpumem=0,gres/gpuutil=0
+74165|c12m85-a100-1|COMPLETED|2026-12-12T00:23:05|2026-12-12T00:31:35|510|b-19-9|0:0
+74165.batch||COMPLETED|2026-12-12T00:23:05|2026-12-12T00:31:35|510|b-19-9|0:0
+74165.extern||COMPLETED|2026-12-12T00:23:05|2026-12-12T00:31:35|510|b-19-9|0:0
+74389|n2c48m24|NODE_FAIL|2026-12-12T01:21:36|2026-12-12T02:04:11|2555|b-10-3|1:0
+74389.batch||CANCELLED|2026-12-12T01:21:36|2026-12-12T02:04:13|2557|b-10-3|
+74389.extern||CANCELLED|2026-12-12T01:21:36|2026-12-12T02:04:13|2557|b-10-3|
+74389|n2c48m24|CANCELLED by 0|2026-12-12T02:07:37|2026-12-12T02:41:01|2004|b-10-22|0:0
+74389.batch||CANCELLED|2026-12-12T02:07:37|2026-12-12T02:41:02|2005|b-10-22|0:15
+74389.extern||COMPLETED|2026-12-12T02:07:37|2026-12-12T02:41:03|2006|b-10-22|0:0
+74558|c12m85-a100-1|REQUEUED|2026-12-12T02:32:08|2026-12-12T02:33:55|107|b-19-54|0:0
+74559|n2c48m24|COMPLETED|2026-12-12T02:33:06|2026-12-12T02:34:08|62|b-10-27|0:0
+74559.batch||COMPLETED|2026-12-12T02:33:06|2026-12-12T02:34:08|62|b-10-27|0:0
+74559.extern||COMPLETED|2026-12-12T02:33:06|2026-12-12T02:34:08|62|b-10-27|0:0
+74558|c12m85-a100-1|CANCELLED by <user>|None|2026-12-12T02:34:08|0|None assigned|0:0
+74807|n2c48m24|CANCELLED by 0|2026-12-12T05:18:06|2026-12-12T05:51:01|1975|b-10-9|0:0
+74807.batch||CANCELLED|2026-12-12T05:18:06|2026-12-12T05:51:02|1976|b-10-9|0:15
+74807.extern||COMPLETED|2026-12-12T05:18:06|2026-12-12T05:51:03|1977|b-10-9|0:0
+74558|c12m85-a100-1|REQUEUED|2026-12-12T02:32:08|2026-12-12T02:33:55|107|billing=12,cpu=12,gres/gpu=1,mem=64G,node=1
+74558|c12m85-a100-1|CANCELLED by <user>|None|2026-12-12T02:34:08|0|
+Single-GPU allocation rows: 50, recorded seconds: 5589. Check collapsed rows separately.
+PartitionName=c12m85-a100-1
+DefaultTime=NONE
+MaxTime=UNLIMITED
+OverSubscribe=EXCLUSIVE
+State=UP
+MaxMemPerNode=UNLIMITED
+TRES=cpu=4800,mem=34000000M,node=400,billing=4800,gres/gpu=400
+idle% 18 gpu:a100:1 85000 12
+alloc# 8 gpu:a100:1 85000 12
+idle~ 315 gpu:a100:1 85000 12
+alloc 59 gpu:a100:1 85000 12
+Partition job states and reasons
+      9 CF None
+     12 PD AssocGrpGRESMinutes
+      7 PD BeginTime
+     12 PD Dependency
+     24 PD JobArrayTaskLimit
+      1 PD JobHeldUser
+      2 PD user env retrieval failed requeued held
+     58 R None
+Most recent running starts (state, start, elapsed, reason)
+R|2026-12-12T06:51:07|0:29|None
+R|2026-12-12T06:51:07|0:29|None
+R|2026-12-12T06:49:37|1:59|None
+R|2026-12-12T06:48:37|2:59|None
+R|2026-12-12T06:47:38|3:58|None
+R|2026-12-12T06:47:37|3:59|None
+R|2026-12-12T06:47:07|4:29|None
+R|2026-12-12T06:46:07|5:29|None
+Snapshot only. Review remaining cap, eligibility, execution evidence and guard before any decision.
+
+Sat Dec 12 06:53:01 UTC 2026
+74908 E0-diagnostics PD 0:00 3:10:00 (JobHeldUser)
+74909 guard.sh CF 0:52 1:59:08 b-10-15
+74903 ood-jupyter R 4:54 5:55:06 b-10-11
+tail: cannot open 'logs/74909.out' for reading: No such file or directory
+2026-12-12T06:51:37 1:24
+2026-12-12T06:51:07 1:54
+2026-12-12T06:51:07 1:54
+JobState=PENDING
+Reason=JobHeldUser
+Requeue=1
+Restarts=0
+StartTime=Unknown
+NodeList=
+
+Sat Dec 12 06:53:18 UTC 2026
+74908 E0-diagnostics PD 0:00 3:10:00 (JobHeldUser)
+74903 ood-jupyter R 5:11 5:54:49 b-10-11
+74909 guard.sh R 0:11 1:59:49 b-10-15
+Guard armed job=74908 state=PENDING restarts=0 Sat Dec 12 06:53:09 UTC 2026
+2026-12-12T06:51:37 1:41
+2026-12-12T06:51:07 2:11
+2026-12-12T06:51:07 2:11
+JobState=PENDING
+Reason=JobHeldUser
+Requeue=1
+Restarts=0
+StartTime=Unknown
+NodeList=
+JobState=RUNNING
+Reason=None
+Requeue=1
+Restarts=0
+StartTime=2026-12-12T06:53:07
+NodeList=b-10-15
+
+Unspecified error for job 74908
+
+Sat Dec 12 06:53:36 UTC 2026
+74908 PD JobHeldUser (JobHeldUser) 0:00
+74903 R None b-10-11 5:29
+74909 R None b-10-15 0:29
+JobId=74908
+Priority=0
+Account=cs_gy_6923-2026fa
+QOS=normal
+JobState=PENDING
+Reason=JobHeldUser
+Requeue=1
+Restarts=0
+BatchFlag=1
+ExitCode=0:0
+TimeLimit=03:10:00
+SubmitTime=2026-12-12T06:51:48
+EligibleTime=Unknown
+StartTime=Unknown
+EndTime=Unknown
+LastSchedEval=2026-12-12T06:51:48
+Partition=c12m85-a100-1
+NodeList=
+ReqTRES=cpu=8,mem=64G,node=1,billing=8,gres/gpu=1
+TresPerNode=gres/gpu:1
+74908|PENDING|Unknown|0|None assigned|0:0
+74909|RUNNING|2026-12-12T06:53:07|29|b-10-15|0:0
+74909.batch|RUNNING|2026-12-12T06:53:07|29|b-10-15|0:0
+74909.extern|RUNNING|2026-12-12T06:53:07|29|b-10-15|0:0
+Guard armed job=74908 state=PENDING restarts=0 Sat Dec 12 06:53:09 UTC 2026
+
+Sat Dec 12 06:54:00 UTC 2026
+slurm 25.05.4
+JobSubmitPlugins        = lua
+PriorityType            = priority/multifactor
+SchedulerType           = sched/backfill
+JobId=74908
+Priority=0
+Account=cs_gy_6923-2026fa
+QOS=normal
+JobState=PENDING
+Reason=JobHeldUser
+Dependency=(null)
+Requeue=1
+Restarts=0
+TimeLimit=03:10:00
+SubmitTime=2026-12-12T06:51:48
+EligibleTime=Unknown
+StartTime=Unknown
+Partition=c12m85-a100-1
+NodeList=
+NumNodes=1-1
+NumCPUs=8
+ReqTRES=cpu=8,mem=64G,node=1,billing=8,gres/gpu=1
+Features=(null)
+DelayBoot=00:00:00
+WorkDir=/scratch/<user>/Project3
+TresPerNode=gres/gpu:1
+74908 PD 0:00 JobHeldUser
+74903 R 5:53 None b-10-11
+74909 R 0:53 None b-10-15
+2026-12-12T06:51:37 2:23
+2026-12-12T06:51:07 2:53
+2026-12-12T06:51:07 2:53
+2026-12-12T06:49:37 4:23
+
+Sat Dec 12 06:54:30 UTC 2026
+ClusterName             = slurm-cloud
+74908 c12m85-a100-1 E0-diagnostics PD JobHeldUser 0:00
+74903 n2c48m24 ood-jupyter R None 6:23
+74909 n2c48m24 guard.sh R None 1:23
+JobId=74908
+UserId=<user>
+Account=cs_gy_6923-2026fa
+JobState=PENDING
+Reason=JobHeldUser
+Restarts=0
+ExitCode=0:0
+EligibleTime=Unknown
+StartTime=Unknown
+Partition=c12m85-a100-1
+NodeList=
+AllocTRES=(null)
+Command=/scratch/<user>/Project3/hpc/gpu.sbatch
+JobId=74909
+UserId=<user>
+Account=cs_gy_6923-2026fa
+JobState=RUNNING
+Reason=None
+Restarts=0
+ExitCode=0:0
+EligibleTime=2026-12-12T06:51:56
+StartTime=2026-12-12T06:53:07
+Partition=n2c48m24
+NodeList=b-10-15
+AllocTRES=cpu=24,mem=1G,node=1,billing=24
+Command=/scratch/<user>/Project3/hpc/guard.sh
+slurm-cloud|74908|PENDING|0|Unknown|
+slurm-cloud|74909|RUNNING|83|2026-12-12T06:53:07|billing=24,cpu=24,mem=1G,node=1
+slurm-cloud|74909.batch|RUNNING|83|2026-12-12T06:53:07|cpu=24,mem=1G,node=1
+slurm-cloud|74909.extern|RUNNING|83|2026-12-12T06:53:07|billing=24,cpu=24,mem=1G,node=1
+gres/gpu=18000
+gres/gpu=840
+-rw-r--r--. 1 <user> <user> 76 Dec 12 06:53 logs/74909.out
+Guard armed job=74908 state=PENDING restarts=0 Sat Dec 12 06:53:09 UTC 2026
+
+Sat Dec 12 06:54:43 UTC 2026
+Unspecified error for job 74908
+scontrol_rc=1
+74908 PD 0:00 (JobHeldUser)
+74903 R 6:36 b-10-11
+74909 R 1:36 b-10-15
+74908|PENDING|0|Unknown|None assigned||
+
+Sat Dec 12 06:54:54 UTC 2026
+cancelled-held-74908
+74903 ood-jupyter R 6:47 None
+74909 guard.sh R 1:47 None
+
+Sat Dec 12 06:55:22 UTC 2026
+74903 ood-jupyter R n2c48m24
+74908|CANCELLED by <user>|0|None|None assigned|
+74909|COMPLETED|122|2026-12-12T06:53:07|b-10-15|billing=24,cpu=24,mem=1G,node=1
+Guard armed job=74908 state=PENDING restarts=0 Sat Dec 12 06:53:09 UTC 2026
+Guard stopped job=74908 state=CANCELLED Sat Dec 12 06:55:09 UTC 2026
+JobState=CANCELLED
+Reason=JobHeldUser
+Restarts=0
+StartTime=2026-12-12T06:54:54
+AllocTRES=(null)
+2026-12-12T06:51:37 3:45
+2026-12-12T06:51:07 4:15
+2026-12-12T06:51:07 4:15
+2026-12-12T06:49:37 5:45
+2026-12-12T06:48:37 6:45
+
+Sat Dec 12 06:56:47 UTC 2026
+74915
+74915 E0-guard PD 0:00 None
+74903 ood-jupyter R 8:40 None

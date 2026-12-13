@@ -1,0 +1,100 @@
+# Burst GPU ledger
+
+NYU Cloud Bursting, account `cs_gy_6923-2026fa`, 2026-12-11. All times in UTC.
+
+The initial query in Jupyter CPU job 74125 produced 84 historical A100 allocations totalling 39,447 s = 657.45 min. A later cross-check revealed two sources of accounting differences.
+
+- `sacct -X` hides earlier attempts when a job is requeued. With `-DX`, the pre-E0 sum was 67,481 s (1,124.68 min), including 16,982 s NODE_FAIL and 11,052 s REQUEUED.
+- Slurm's association counter determines the available budget. At 23:34 UTC, after 74159's first provisioning failure and before a training process started, `sshare` showed 769 of 18,000 GPU-min used, **17,231 min remaining** (287.18 h). This is the first confirmed association balance. The exact pre-submission balance was not captured. Elapsed time and debited minutes differ.
+
+```bash
+account=cs_gy_6923-2026fa
+sacct -u "$USER" -A "$account" -S 2026-08-01 -DX -nP -o JobID,Partition,State,ElapsedRaw,AllocTRES
+sshare -u "$USER" -A "$account" -P -o User,GrpTRESMins,GrpTRESRaw,TRESRunMins
+```
+
+Use `bash hpc/check_jobs.sh`. For each top-level allocation, multiply ElapsedRaw by the generic gres/gpu count, sum before rounding and divide by 60. Include failed attempts. CPU setup jobs 74145 and 74155 completed with zero GPU-min.
+
+## E0
+
+Each job below reserved one A100. [Attempt history](e0-attempts.csv) includes allocations that failed before creating a batch log. A canceled pending retry has no GPU allocation. The Slurm controller on Burst reports `Requeue=1` despite `--no-requeue` on the request. Inspect it and stop forced retries with [the CPU guard](../../hpc/guard.sh).
+
+| ID | Purpose | State | Seconds | A100-min |
+| --- | --- | --- | ---: | ---: |
+| 74159 | v1 k=1 | 27 failed provisions and one canceled allocation, no training | 2856 | 47.60 |
+| 74165 | v1 repeated samples | 11 failed provisions plus 510 s successful allocation | 1746 | 29.10 |
+| 74391 | MATH filter | provision failed, pending retry canceled | 58 | 0.97 |
+| 74401 | MATH filter | provision failed, pending retry canceled | 63 | 1.05 |
+| 74405 | MATH filter | provision failed, pending retry canceled | 132 | 2.20 |
+| 74419 | v2.1 smoke and eval | provision failed, pending retry canceled, see below | 0 | 0.00 |
+| 74426 | MATH filter | provision failed, pending retry canceled | 130 | 2.17 |
+| 74429 | B0 timing only | provision failed, pending retry canceled | 103 | 1.72 |
+| 74437 | v2.1 smoke and eval | provision failed, pending retry canceled | 129 | 2.15 |
+| 74441 | G0 pair, eval, B0 timing and MATH filter | provision failed, pending retry canceled | 135 | 2.25 |
+| 74448 | G0 pair, eval, B0 timing and MATH filter | provision failed, pending retry canceled | 130 | 2.17 |
+| 74558 | G0 b=8 pair, eval, B0 timing and MATH filter | provision failed, guard 74559 canceled forced retry | 107 | 1.78 |
+| 74908 | Held G0, normal release failed | cancelled without a node or any allocation | 0 | 0.00 |
+| 74917 | One authorized replacement, G0 b=8 pair, eval, B0 timing and MATH filter | provisioning failed on b-19-85, guard 74915 cancelled forced retry | 115 | 1.92 |
+
+Through 74448, `sacct -DX` recorded 5,482 s or 91.37 A100-min. For 74419 its final record collapsed to zero elapsed even though live polling saw provisioning begin at 01:42:38 and requeue at 01:44:36 UTC. Reserve another 118 s in the budget. That puts the conservative elapsed total at **5,600 s or 93.33 A100-min**, of which 5,090 s were unsuccessful provisioning. At most **12,400 s or 206.67 min** remain under the cumulative 300-minute E0 cap. At 02:00:36 UTC on December 12, `sshare` reported 838 GPU-min used and 17,162 left. Association debits do not reset the E0 cap.
+
+CPU-only jobs 74125, 74145, 74155, 74389, 74403, 74411 (rejected), 74414, 74415, 74427, 74430, 74432, 74433, 74436, 74438, 74442, 74447, 74449, 74470, 74471, 74473 and 74511 consumed zero A100-min. Estimates 74446 and 74472 came from Slurm test-only requests and incurred zero GPU time. The other A100 and L4 dry runs were rejected. See [capacity and cost](../g0/capacity.md).
+
+The [02:16:13 UTC check](../g0/closing-state.txt) confirmed 838 of 18,000 GPU-min used and no GPU job running or pending. The accounting export then counted 49 one-GPU attempts and 5,482 s. Remaining association balance was 17,162 GPU-min or 286.03 h.
+
+### December 12, 02:32 UTC resumption
+
+The single 190-minute submission 74558 requested `--no-requeue`. The controller set `Requeue=1`. The [captured states](../g0/74558-state.txt) show that `sacct` reported RUNNING while `squeue` still showed CF. Provisioning on b-19-54 ended at 02:33:55 without a batch log. CPU guard 74559 ran for 62 s, charged zero GPU-min and stopped the forced pending retry at 02:34:08. Slurm then showed CANCELLED with one restart recorded. There was no second allocation.
+
+The 02:34:29 UTC reconciliation found only CPU Jupyter 74389 active. The 50 one-GPU attempts total 5,589 s in `sacct -DX`. Including the 118 s adjustment for 74419 gives **5,707 s (95.12 A100-min) consumed**, of which 5,197 s were failed provisioning. **12,293 s (204 min 53 s) remain** under the 300-minute E0 cap. The course association showed 840 GPU-min used and 17,160 left (286 h).
+
+### December 12, 05:28 UTC access check
+
+The [startup diagnosis](../g0/startup-check.md) identified a Jupyter authentication failure before a live Slurm query. OOD listed CPU Jupyter 74389 completed and existing CPU Jupyter 74807 running on b-10-9. The card is not a current accounting record. No new CPU job, GPU job or test-only request was made by this check. Its incremental A100 cost is **zero**. No row was added to the GPU attempt CSV.
+
+The last verified figures are still the 02:34:29 UTC snapshot above. The E0 bound of 12,293 s permits at most one 11,400 s request with 893 s in reserve at that balance. Treat these numbers as historical until duplicate accounting, the CPU end time, any later allocations, and the association's remaining limit have been refreshed. Do not infer GPU recovery from the dashboard's running count.
+
+### December 12, 06:51–06:56 UTC revalidation and held request
+
+The [new terminal evidence](../g0/74908-state.txt) confirmed one active CPU session 74903, 840 of 18,000 GPU-min used, and 50 single-GPU allocations totaling 5,589 s since 23:00 UTC. Adding the existing 118 s reserve preserves the **5,707 s** conservative cost. The 06:51:36 snapshot contained 58 R and 9 CF jobs, including two fresh R starts at 06:51:07. CPU 74389 had one NODE_FAIL followed by a restarted allocation cancelled by UID 0. CPU 74807 was also cancelled by UID 0. CPU 74898 was requeued for an environment problem and cancelled. No GPU was charged for those sessions or for 74903.
+
+- **74908** was submitted held for 190 minutes. The controller returned an unspecified error for normal release even after guard readiness. The held request remained pending with zero restarts and no allocated TRES. It was cancelled at 06:54:54. Final duplicate accounting showed zero elapsed, no start or assigned node. It adds zero GPU-min and no allocation row.
+- **74909** was the CPU guard, ready at 06:53:09 and completed at 06:55:09 after 122 s, zero GPU-min. The final check found no other job except 74903 before any replacement. The 06:56:32 snapshot retained the same 50 attempts and 840 GPU-min used.
+
+The authorized one-time replacement used CPU guard **74915** on b-10-4. At 06:58:09 it bound new GPU job **74917** with the same single-A100 request and `--begin=now+240`. [Readiness and heartbeat evidence](../g0/74917-state.txt) shows the deferred start, the original guard ID and no restart. The four minutes before eligibility were pending time. `sshare` remained at 840 GPU-min at 07:00:59. The requested limit is 11,400 s and cannot be used as the actual cost.
+
+### December 12, 07:04 UTC reconciliation
+
+[Job 74917](../g0/74917-state.txt) received one allocation on b-19-85 at 07:02:09. It stayed in CONFIGURING and was requeued at 07:04:04, before batch entry. The guard caught the forced pending restart at 07:04:09. The cancellation row at 07:04:10 has no assigned node and zero elapsed. Guard 74915 completed after 363 CPU-only seconds. No second GPU allocation occurred.
+
+The [51 allocation rows](e0-attempts.csv) sum to **5,704 s** including 115 new seconds. With the previous 118 s correction the conservative total is **5,822 s (97.03 A100-min)**, of which 5,312 s preceded or failed to reach execution. The remaining E0 bound is **12,178 s (202 min 58 s)**. A new 190-minute job would leave only 778 s of contingency. No additional job is authorized by this ledger. The association changed from 840 to **842 GPU-min** of 18,000 by 07:04:26. The **17,158 GPU-min (285 h 58 min)** association balance is distinct from the diagnostic cap. Only CPU Jupyter 74903 remained active.
+
+### December 12, 07:12 UTC restricted node estimate
+
+[Node reuse check](../g0/node-reuse.md) used exactly one test-only call. Estimate **74945** selected b-19-197 at 09:37:34 from 28 candidates. No allocation, queue entry or CPU guard was created. Incremental cost was zero. The 07:13:50 check confirmed only CPU Jupyter 74903 active and the same 51 allocation rows / 5,704 s. The latest association reading was 842 of 18,000 GPU-min used. Conservative E0 usage remains **5,822 s (97.03 min)** with **12,178 s (202 min 58 s)** remaining. The historical exclusion snapshot is not authorization to submit.
+
+### December 12, 07:46 UTC guarded segment
+
+[Preflight](../g0/74982-preflight.txt) confirmed 51 allocated GPU rows, 5,704 s plus the existing 118 s correction, 97.03 of 300 A100-min used and 202 min 58 s left. Association usage was 842 of 18,000 GPU-min. CPU sessions 74903, 74959 and 74977 and CPU guards 74982 and 74986 request zero GPUs. Estimate **74981** created no allocation. Guard 74982 failed before its batch began and the resulting held CPU request was cancelled. Its authorized CPU replacement **74986** started at 07:46:39 and bound single-GPU job **74989** at 07:46:42. [State evidence](../g0/74989-state.txt) shows a 60-minute limit and a deferred eligibility time of 07:50:42. Pending time adds no GPU cost.
+
+### December 12, 20:16–20:29 UTC reconciliation
+
+[Duplicate-aware accounting and deployment evidence](../g0/if8-preflight.txt) closes **74989** on b-19-21 at 08:02:45, FAILED after **637 s**. The batch and extern rows overlap the allocation. CPU guard **74986** completed at 08:03:01. The [52 GPU rows](e0-attempts.csv) total 6,341 s. With the historical 118 s correction, E0 used **6,459 s** (107 min 39 s), including 5,312 s failed provisioning. The 300 min limit leaves **11,541 s**. CPU Jupyter **75804** consumes zero GPU time. The association shows 853/18,000 GPU-min used and **17,147** remaining.
+
+**75805** was the single whole-node two-A100 test-only estimate at 20:17:24, predicting 20:35:24 on b-20-35. No allocation. Single-A100 **75817** was the IF8 estimate at 20:29:08. CPU guard **75819** was submitted at 20:29:18. Only this guard may submit IF8. Reserve at most 7,200 s for failed configurations and 3,600 s wall, leaving 741 s outside those limits. The guard begins closing an unstarted request 180 s early. Reserve and actual charge are separate.
+
+### December 12, 20:30 UTC IF8
+
+[Start evidence](../g0/if8-status.txt) shows 75819 ready on b-10-18. It bound single A100 request **75821** at 20:30:26 with eligibility from 20:34:26. The first attempt on b-19-81 and the second on b-19-57 ended before batch entry at 20:36:56 and 20:40:59. Their duplicate-aware Slurm allocation rows total 229 s. The guard reserved 259 s including two transition intervals. The [IF8 report](../g0/if8.md) records the authorization and budget boundaries.
+
+### December 12, 21:17 UTC closed IF8
+
+[Terminal records](../g0/if8-terminal.txt) show **75821** requeued nine times, with allocation durations 128, 101, 95, 99, 113, 94, 98, 101 and 99 seconds. Total **928 s (15 min 28 s)**. Restart 9 was cancelled pending, zero elapsed, no allocated node. There is no GPU batch row. **75819** on b-10-18 was cancelled by UID 0 at 21:11:01 with no reason recorded. Its signal handler closed 75821 at the same timestamp. CPU Jupyter **75804** on b-10-1 had also been cancelled by UID 0 at 20:51:02. Zero-GPU **75911** on b-10-5 was opened after both jobs exited solely to reconcile accounting, then released. All three CPU allocations add zero GPU seconds.
+
+| Cost basis | Seconds | Remaining against 18,000 s |
+|---|---:|---:|
+| [61 assigned A100 rows](e0-attempts.csv) | 7,269 | 10,731 |
+| Plus historical 118 s correction | 7,387 | 10,613 |
+| Plus IF8 transition reserve of 136 s | 7,523 | **10,477** |
+
+The guard counted 1,064 s for the nine configurations including the 136 s monitoring reserve. Use **125 min 23 s spent, 174 min 37 s remaining** for conservative planning. Do not bill the 1,064 s on top of 928 s. Cumulative provisioning is 5,312 + 928 = 6,240 s, or 6,376 s with the additional interval reserve. The live share at 21:17:12 showed 865 of 18,000 GPU-min raw, nominal balance 17,135 min, and TRESRunMins 23. Subtracting that field as a further precaution gives 17,112 min. Its meaning for the final bill is unverified. The raw increase since preflight was 12 minutes while allocation rows show 928 s. Keep the higher allocation-based expense in the project ledger. No additional GPU request is authorized.

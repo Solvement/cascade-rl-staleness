@@ -1,0 +1,122 @@
+Sat Dec 12 07:45:47 UTC 2026
+74986 n2c48m24 E0-guard CF 0:08 3:59:52 b-10-6
+74977 n2c48m24 ood-jupyter R 4:39 5:55:21 b-10-5
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:45:39
+EndTime=2026-12-12T11:45:39
+NodeList=b-10-6
+Requeue=1
+TimeLimit=04:00:00
+EligibleTime=2026-12-12T07:45:22
+Partition=n2c48m24
+ExcNodeList=b-10-[8-9,11]
+idle% 5
+alloc# 1
+idle~ 186
+alloc 8
+
+Sat Dec 12 07:46:23 UTC 2026
+74986 n2c48m24 E0-guard CF 0:44 3:59:16 b-10-6
+74977 n2c48m24 ood-jupyter R 5:15 5:54:45 b-10-5
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:45:39
+EndTime=2026-12-12T11:45:39
+NodeList=b-10-6
+
+Sat Dec 12 07:46:30 UTC 2026
+74986 n2c48m24 E0-guard CF 0:51 3:59:09 b-10-6
+74977 n2c48m24 ood-jupyter R 5:22 5:54:38 b-10-5
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:45:39
+EndTime=2026-12-12T11:45:39
+NodeList=b-10-6
+State=ALLOCATED+CLOUD
+BootTime=2026-12-12T07:45:58
+SlurmdStartTime=2026-12-12T07:46:22
+
+Sat Dec 12 07:46:37 UTC 2026
+74986 n2c48m24 E0-guard CF 0:58 3:59:02 b-10-6
+74977 n2c48m24 ood-jupyter R 5:29 5:54:31 b-10-5
+JobState=CONFIGURING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:45:39
+EndTime=2026-12-12T11:45:39
+NodeList=b-10-6
+74986|RUNNING|2026-12-12T07:45:39|58|b-10-6|0:0
+
+Sat Dec 12 07:46:45 UTC 2026
+74989 c12m85-a100-1 E0-diagnostics PD 0:00 1:00:00 (BeginTime)
+74977 n2c48m24 ood-jupyter R 5:37 5:54:23 b-10-5
+74986 n2c48m24 E0-guard R 0:06 3:59:54 b-10-6
+JobState=RUNNING
+Reason=None
+Restarts=0
+StartTime=2026-12-12T07:46:39
+EndTime=2026-12-12T11:46:39
+NodeList=b-10-6
+
+Sat Dec 12 07:46:53 UTC 2026
+74989 c12m85-a100-1 E0-diagnostics PD 0:00 1:00:00 (BeginTime)
+74977 n2c48m24 ood-jupyter R 5:45 5:54:15 b-10-5
+74986 n2c48m24 E0-guard R 0:14 3:59:46 b-10-6
+JobId=74989
+JobName=E0-diagnostics
+Account=cs_gy_6923-2026fa
+JobState=PENDING
+Reason=BeginTime
+Requeue=1
+Restarts=0
+TimeLimit=01:00:00
+EligibleTime=2026-12-12T07:50:42
+StartTime=2026-12-12T07:50:42
+Deadline=2026-12-12T10:43:01
+Partition=c12m85-a100-1
+NodeList=
+ReqTRES=cpu=8,mem=64G,node=1,billing=8,gres/gpu=1
+tail: cannot open 'logs/74986.out' for reading: No such file or directory
+
+Sat Dec 12 07:47:01 UTC 2026
+JobId=74986
+JobState=RUNNING
+Restarts=0
+StartTime=2026-12-12T07:46:39
+EndTime=2026-12-12T11:46:39
+WorkDir=/scratch/<user>/Project3
+StdOut=/scratch/<user>/Project3/logs/74986.out
+ls: cannot access 'logs/74986.out': No such file or directory
+ls: cannot access 'logs/g0-segment-74917.once': No such file or directory
+tail: cannot open 'logs/74986.out' for reading: No such file or directory
+1797061621
+cat: logs/g0-segment-74917.once/lease: No such file or directory
+
+74989 PD (BeginTime)
+74977 R b-10-5
+74986 R b-10-6
+
+Sat Dec 12 07:47:15 UTC 2026
+/scratch/<user>/Project3
+-rw-r--r--.  1 <user> <user>     288 Dec 12 07:47 74986.out
+-rw-r--r--.  1 <user> <user>    1386 Dec 12 07:43 g0-segment-74917.json
+drwxr-xr-x.  2 <user> <user>       0 Dec 12 07:47 g0-segment-74917.once
+total 8
+-rw-r--r--. 1 <user> <user> 11 Dec 12 07:46 ids
+-rw-r--r--. 1 <user> <user> 22 Dec 12 07:47 lease
+2026-12-12T07:46:42 CPU ready 74986 end 2026-12-12T11:46:39 GPU deadline 2026-12-12T10:43:01
+2026-12-12T07:46:42 Bound 74989 to 74986
+2026-12-12T07:46:42 Guard 74986 GPU 74989 PENDING restarts 0 batch log False
+2026-12-12T07:46:57 Guard 74986 GPU 74989 PENDING restarts 0 batch log False
+74989 74986 1797061632
+74989 PD (BeginTime)
+74977 R b-10-5
+74986 R b-10-6
+74986|RUNNING|2026-12-12T07:46:39|37|0:0|b-10-6
+74986.batch|RUNNING|2026-12-12T07:46:39|37|0:0|b-10-6
+74986.extern|RUNNING|2026-12-12T07:46:39|37|0:0|b-10-6
+74989|PENDING|Unknown|0|0:0|None assigned
