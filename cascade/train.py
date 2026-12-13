@@ -156,7 +156,9 @@ class CascadeTrainer(GRPOTrainer):
 
     def _make_vllm(self, model_source):
         from vllm import LLM
+        from cascade.v0_cleanup import pin_callbacks
 
+        pin_callbacks()
         engine = LLM(
             model=model_source,
             dtype="bfloat16",
@@ -741,7 +743,8 @@ def main(argv=None):
     if pool is not None:
         if data_hash != pool["pool_sha256"]:
             raise ValueError("Training pool changed during initialization")
-        run_spec.update(math_pool=pool, reference_model_id=args.stage1_id)
+        run_spec.update(math_pool=pool, reference_model_id=args.stage1_id,
+                        s1_source_id=os.environ["CASCADE_S1_SOURCE_ID"])
     if resume is not None:
         last_step = int(resume.name.removeprefix("checkpoint-"))
         if last_step > args.steps:

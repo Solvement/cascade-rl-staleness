@@ -100,6 +100,8 @@ def require_stage1(model, expected, adapter=None, step=None, fingerprint=None):
     if not (report.get("source_id") == content_id(QWEN["sha256"]) and
             actual == expected == report.get("model_id") and actual != report["source_id"]):
         raise ValueError("Unexpected merged stage-1 content ID or source")
+    from cascade.s1_source import verify_source
+    verify_source(report, model)
     import math
     for key in ("premerge_to_reload_max_abs", "premerge_to_reload_mean_abs",
                 "merged_to_reload_max_abs", "repeat_max_abs"):

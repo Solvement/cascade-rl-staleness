@@ -12,10 +12,12 @@ from .report import analyze
 from .synthetic import fixture
 from . import pool
 from .pool_exchange import audit_file
+from .s1 import add_source_args, source_files
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_source_args(parser)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(
         "--demo",
@@ -50,7 +52,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.e0:
-            result = convert(args.e0)
+            result = convert(args.e0, s1_files=source_files(args, args.e0))
             if (
                 result["kind"] == "EXPERIMENT"
                 and result["schema"] != "cascade-e0-partial-1"
@@ -74,7 +76,7 @@ def main():
             expected = "SYNTHETIC" if args.synthetic_input else "EXPERIMENT"
             if not isinstance(doc, dict) or doc.get("kind") != expected:
                 raise ValueError(f"expected {expected} input")
-            result = analyze(doc)
+            result = analyze(doc, s1_files=source_files(args, args.experiment_input))
             if (
                 args.experiment_input
                 and (doc.get("schema") == pool.EXPORT) == args.archive

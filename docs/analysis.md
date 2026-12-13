@@ -11,6 +11,8 @@ python -m unittest discover -s analysis -t . -v
 python -m analysis.verify_e0
 python -m analysis.verify_balanced
 python -m analysis.verify_pool
+python -m analysis.verify_s1
+python -m analysis.verify_downstream
 python -m analysis --pool-audit analysis/examples/SYNTHETIC-e352-prefix.json
 python -m analysis --demo e352 --output "$env:TEMP/SYNTHETIC-e352-report.json"
 python -m analysis --emit-fixture e352 --output "$env:TEMP/SYNTHETIC-e352-input.json"
@@ -26,6 +28,124 @@ python -m analysis --synthetic-input "$env:TEMP/SYNTHETIC-k-input.json" --output
 ```
 
 Choose a new path each time. Without `--output` the CLI writes one JSON document to stdout. Every fixture and report starts with `kind`. Reserve `--experiment-input` exclusively for an E0 export labeled `EXPERIMENT` in a separate results directory. The CLI rejects a mismatched label and never overwrites an existing file. Exit 2 means invalid envelope, ambiguous run identity, duplicate JSON keys, I/O or argument error. Exit 0 means the report was produced. Inspect the status fields even on success.
+
+## e362 formal S1 evidence
+
+Review `6a5899b` identified a failure after step 96 and after the application wrote `complete`. Job 76343 is permanently ineligible. A successful app event alone cannot establish process exit. The formal path requires an independently archived source ID and the original evidence on every conversion, read, analysis and figure import. A diagnostic copy stays ineligible after a rename. The archived v2.1 shape lacks the merge proof, so this reader accepts it only for SYNTHETIC replay. The `--archive` option still requires source evidence for v2.2 and balanced experimental data. Historical fixtures and `--e0-metrics` stay independent of this gate.
+
+Use local copies and pass the same four arguments on every invocation. The example paths are placeholders. The run directory must keep its original basename.
+
+```powershell
+$sourceArgs = @(
+  '--s1-source-id-file', 'independent/s1-source-id.txt',
+  '--s1-run', 'candidate/runs/REPLACE_WITH_RUN_NAME',
+  '--s1-sacct', 'candidate/accounting.txt',
+  '--s1-log', 'candidate/process.log'
+)
+python -m analysis --e0 candidate/manifest.json @sourceArgs --output candidate/export.json
+python -m analysis --experiment-input candidate/export.json @sourceArgs --output candidate/report.json
+python -m analysis.figure --report candidate/report.json @sourceArgs --output candidate/figure.png
+```
+
+The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The last argument is the candidate directory. Logs and original paths stay out of normalized reports.
+
+The merge needs explicit JSON `diagnostic_only=false`, `adapter_sha256`, `s1_source` and `s1_source_id` alongside the existing model, base and reload evidence. The canonical ID uses the full `cascade-s1-source-v1` object and the compact sorted serialization below. It must match both the declaration and the separate freeze. The source binds the run name, job, step, base, merged model, adapter, parent and batch outcomes and five evidence digests. The checker hashes the original bytes of `run.json`, `execution.json`, accounting and log files. It hashes the compact sorted map of direct file names to byte hashes for `checkpoint-96`. It also recomputes the adapter ID from its weights and configuration. It never deserializes weights.
+
+The run and execution records must identify the same S1. Require a complete uninterrupted 96-step event, the matching checkpoint, a clean job log and a successful final allocation. The JSON Schema specifies record shapes. Python checks the joins, file bytes and independent ID. Hash consistency cannot certify an archive's origin or prove selection of the first valid replacement. Independent custodians must establish those facts and retain the original accounting and exit records. The replacement also needs its own step audit, reward replay, blinded checks, strict gate, reference checks, resume and twin controls and dual-domain bank.
+
+### Startup requeues and terminal evidence
+
+Supply the **original** full process log and complete six-column accounting capture for the target job. The capture format is `sacct -D -nP -o JobID,DBIndex,State,ExitCode,Start,End`. The offline checker never invokes the scheduler. It hashes the unmodified bytes of each file before parsing. Keep every parent, `.batch` and `.extern` row, row order and line ending. Cropping, reordering or rewriting a frozen capture invalidates the byte digest. Older three-column captures lack evidence of which allocation ran the batch.
+
+* The first and only job header starts with `Job <id> <run_name> ` and contains one `restarts=N` field. There must be exactly N + 1 parents for the same job, each with a distinct decimal DBIndex. Parent intervals must be unambiguous and nonoverlapping. Sorting by start time determines the final allocation independently of input order.
+* Only earlier `REQUEUED` parents with no batch are eligible. Zero prior allocations is valid. The final parent and the only `.batch` must both show `COMPLETED` and `0:0`. Job 76343 remains ineligible even with three startup requeues, one batch and a completed application event. Its final allocation failed.
+* A blank step DBIndex requires a unique parent interval. A populated step DBIndex must also agree with that parent. A step starts within its parent interval. The step end can trail the parent end by up to two seconds, following the archived IF8 accounting rule in `7a63719`. Timestamps need second precision or finer. An optional `.extern` is checked separately and cannot stand in for a batch. Duplicate or orphan steps fail.
+
+### S1 isolation regression
+
+On `321c096` a disposable **SYNTHETIC** attack renamed a merge marked `diagnostic_only=true`. Conversion discarded the flag. Both formal CLI commands exited 0, the reader accepted the 24-cell plan and a figure could be built. Run `python -m unittest -v analysis.test_s1` to reproduce the negative checks. Both commands now exit 2 without creating the requested file. The tests also exercise a separate test pin, a self-issued replacement pin, a fully rehashed replacement bundle, swapped or missing files, rehashed contradictory job records, both nonzero exits and shutdown errors. The positive case uses temporary simulated artifacts with formal-shaped records, exercises a failed I1 prefix and yields no matched inference.
+
+The **SYNTHETIC** six-column tests reproduce the old reader's rejection of both zero and three startup requeues at `ba92067`. The new reader accepts both successful cases, including all 24 orders of the four parents when each capture has its own matching digest. It rejects missing or contradictory restart counts, a prior batch, wrong exit status, ambiguous times, duplicate DBIndex values, mixed job IDs and post-freeze changes.
+
+The original S1 directory must include the pinned base file map in `run.json`, the IF training configuration and exactly two matching events in `events.jsonl` (incomplete then complete). Process times in integer nanoseconds must fit both the final parent and its batch. Accounting uses UTC. Each recorded end includes its final second, with an exclusive upper limit one second later. The separate two-second tolerance applies only to child accounting rows. The log must include the original header with node and restart count and exactly one normal V0 shutdown message. The step-96 directory needs the checkpoint record, trainer state with global and maximum steps 96, rank-64 adapter config and weights, plus `optimizer.pt`, `scheduler.pt`, `rng_state.pth` and `cascade_rollout.pt`. Every direct file contributes to the digest.
+
+### Independent e362 exchange
+
+Run `python -m analysis.verify_s1` with engineering commit `8c511154dd46286c3f0e39e5850b4dd12f06183f` available in local Git. The [saved SYNTHETIC verification](../analysis/examples/SYNTHETIC-e362-verification.json) separates the two generated cases from archived failure evidence. The verifier builds each case from the pinned base fingerprint and fixture specification before reading the sample. It checks the complete exchange including all 12 files and log per case. It imports only byte-pinned producer code in a temporary directory.
+
+At `00ca452`, `python -m unittest discover -s analysis -t . -q` passed all 120 CPU tests on Python 3.14.3, including reproduction of the saved S1 verification.
+
+| SYNTHETIC startup requeues | Independently generated and producer-reported source ID | Result |
+|---|---|---|
+| 0 | `8b566f840d914e3f7d4d48640f6a3fd97d873daf0853ccbff0c9e36a266c2568` | Equal |
+| 3 | `0de9a037c40f4a9ade4beb396af7369636dedd4ad4e5f547a51db8e30410b71a` | Equal |
+
+The published samples pass structural checks and remain ineligible for EXPERIMENT. The actual writer requires the original absolute run path, so the test constructs a second local copy from the specification with its own independently calculated test ID. It runs both phases of `seal` and the producer's external-pin check. A separate disposable test of the formal converter, reader and report uses simulated downstream files and a failed I1 prefix. Both restart counts pass the join, with matched inference unavailable. Both implementations accept unambiguous blank step DBIndex values and a batch end exactly 2 s late. Both reject 2.000001 s, an end outside the application window, a wrong owner and a failed batch. No weights, training, scoring or real replacement selection were exercised.
+
+**Archived failure only.** The 490 original bytes of `docs/g0/76343-terminal.psv` hash to `61d9282cfcd406f621bf43d2b5af6b7db6bc6fda1aa368552d91bb550f4bacbd`. After three requeues both the final parent and batch show `FAILED 1:0`. Both parsers reject the allocation. The `76343-integrity.json` entry for `76343.out` records `56514ef45984010e3926652b4b9677e300bd65bc73932488ad594708141beb3e`. The original log bytes were unavailable for independent hashing.
+
+### Downstream identity and panel coverage
+
+Review `7952853` identified a gap at `c0f551f` where an unchanged model ID could hide a different source. For EXPERIMENT, every supplied evaluation summary, embedded KL bank reference and Stage-2 training `run.json` must carry `s1_source_id` equal to the independently verified merge ID. Conversion retains it in `eval_evidence`, `kl_reference`, `kl_evidence` and each run. Analysis and figure import recheck these joins, including failed prefixes. Any repeated per-domain ID must agree. The existing model, adapter, step, cache, dual-domain and savings checks still apply. Base-model diagnostics, standalone 8B/B0 records and historical SYNTHETIC inputs do not supply formal Stage-2 evidence.
+
+The current formal contract follows PLAN v2.3 at `6cb8c87` and the writer and `docs/eval.md` at `35fa99279641edae1006dd88c0599cd569e0ef6c`. In a disposable SYNTHETIC case the old reader at `00ca452` accepted a falsely labelled gate and partial panel, a swapped KL domain with a broken bank ID and a protocol with no S1 source. That case reached figure import. The current reader rejects each contradiction separately.
+
+The production protocol must include the external `s1_source_id` **inside** the canonical protocol hash. The value must match the verified S1 merge. Each Stage-2 run must carry both IDs. The reader retains `stage2_protocol` in formal reports so figure import can recompute the hash and recheck run membership. A rehashed protocol and adjusted run ID cannot replace the independent source pin. Even `--archive` requires these proofs for an EXPERIMENT. Historical SYNTHETIC replays keep their original interpretation and hashes.
+
+| Final evaluation artifact | Required coverage and metadata |
+|---|---|
+| S1 step 0, P1 step 48, I1/I2/R step 144, both brackets of the first crossings used for gain matching | `panel_scope=full`, `panel_role=full` or `matched`, `panel_complete=true`. IFEval 541, MATH-500 500, IFBench 300, GSM8K 1,319 and MMLU-Redux 300 |
+| Other 16-update checkpoints | Either a full panel or `panel_scope=core`, `panel_role=cadence`, `panel_complete=false` with exactly IFEval and MATH-500 |
+| `s1_gate`, `partial`, `diagnostic` | Ineligible as analysis panels. Supply the producer's final assembled evaluation after replay of reusable parts. Preserve the original parts for separate audit. |
+
+The complete artifact must have `formal=true` and match its stage, checkpoint, model, adapter, source and the pinned [panel contract](../analysis/formal_panel.json). The converter checks greedy settings, benchmark revisions, trace file SHA-256 and each trace row's source. It reconstructs each ordered benchmark JSONL from the input fields using the writer's UTF-8 serialization and checks its frozen byte hash. It verifies strict prompt and instruction counts, response token counts, accuracies and the panel mean and minimum. No secondary outcome enters H1 or H2. P1 inputs to the campaign reader remain the four frozen summaries. The scope checker also covers P1, but G0 and P1 raw evaluations and first-replacement chronology require independent audit.
+
+### KL evidence for 35fa992
+
+Include `summary.json` and `traces.jsonl` in every formal KL score directory. The converter verifies the score's top-level source, the embedded reference and **both** entries of `reference.domain_banks`, including on math-only savings steps. Each binding covers the domain, model, source, holdout SHA-256, 1,024 responses and ordered row and token hashes. Recompute `bank_id` over this binding without the ID itself. A scored domain must match the binding and carry its own domain, source and bank ID.
+
+For each present domain, remove only `token_forward_kl_nats` and `forward_kl_nats` from the score rows. Hash the ordered list of original rows, then the ordered projections `[domain, source_row, sample, prompt_token_ids, response_token_ids]`, using compact sorted Python JSON with ASCII escapes. Check the 256 distinct prompts, four unique sample indices per prompt, request seeds, stable prompt tokens, response lengths, per-token sums, denominators and both means. Step zero also reconstructs the shared UTF-8 response bytes and shared token hash. Sampling and scoring may order the two domain blocks differently. No prompt, completion or token sequence is copied into the analysis export.
+
+When the original local files are available, add these top-level fields to the E0 manifest for direct byte verification. `reference_dir` contains `reference.json` and `responses.jsonl`. The optional `holdout_files` requires that directory and both files. Paths are relative to the manifest. The reader never follows the writer's machine-specific holdout paths.
+
+```json
+{
+  "reference_dir": "bank",
+  "holdout_files": {"math": "data/math_holdout.jsonl", "if": "data/if_holdout.jsonl"}
+}
+```
+
+Without these files the verifier checks the published holdout hashes and reconstructs the shared bank from the step-zero traces. It cannot establish the original holdout bytes or prompt membership independently. Normalized evidence records per-domain digests and metric hashes. The reader and figure importer recheck those bindings. The figure importer also rebuilds plotted values and matched crossings from the saved observations. These consistency checks cannot authenticate a wholly rewritten downstream archive. Retain independent originals, the P1 decision and savings evidence.
+
+### SYNTHETIC offline comparison
+
+Run `python -m analysis.verify_downstream` and `python -m unittest -q analysis.test_downstream`. The [saved comparison](../analysis/examples/SYNTHETIC-downstream-verification.json) covers 13 pinned Git blobs, 93 stage, step and coverage combinations, the actual Python freeze writer with disposable source evidence, and the producer's domain and token hash functions. The hand checks use 1,024 responses per domain. Math gives 16 nats over 4,096 tokens and IF gives 32 over 2,048. The original shared bank is ordered IF first, while the scores are ordered math first.
+
+Unit tests use a separate in-memory SYNTHETIC panel contract with generated input rows and a different digest. The production CLI rejects it even with a matching test source pin. No experimental output is saved. The fixed Git objects lack the prepared benchmark data, official scorer assets and original KL holdout files. No official scoring replay, genuine replacement approval, model execution or live measurement was performed.
+
+### Stage-2 restart investigation only
+
+The proposal in review `aae0c99` to require continuous Stage-2 runs is **unapproved**. This investigation changes no eligibility rule. Run `python -m unittest -v analysis.test_stage2_history` to reproduce the isolated SYNTHETIC counterexamples against consumer `2ee5922`. A disposable e352 archive contains simulated G0 and P1 history and one I1 cell (`k=4`, seed 5) with 144 optimizer rows and nine downstream checkpoints. The test exercises conversion, normalized reading, reporting and, with Matplotlib installed, figure validation. The other 19 I1 cells are absent. H1 remains unavailable in every case.
+
+All four investigation cases passed locally. The combined CPU regression on Python 3.14.3 passed 136 tests with no skips. All five verification commands listed above passed, including the historical E0 replay and its expected rejection of a relabelled protocol lacking the frozen source ID.
+
+| SYNTHETIC input | Current result |
+|---|---|
+| A crashed attempt followed by a paired restart from the same run's checkpoint 64 and a successful terminal event | The arm counts as complete. The export retains the final resume path and job, the earliest start and the sum of recorded durations. |
+| A crashed attempt followed by a second paired attempt with null resume | The arm counts as complete. Both launches are visible in the original events. |
+| Two starts with only the last terminal event | The raw event reader accepts the last pair. Wall time is unknown. The missing time prevents a complete arm. |
+| One start with null resume, steps 1–64 from stream A and 65–144 from stream B | The arm counts as complete. The streams have matching configuration, prompt order, exposures and lags. Their synthetic gradient norms are 0.25 and 0.75. No per-row attempt evidence identifies the join. |
+| Wrong resume root, missing step 64, repeated step 64 or interchanged steps 64 and 65 | Rejected. The e352 raw metrics reader requires a contiguous prefix. An interrupted prefix can still be described as failed. |
+| Delete the last resume field from an already normalized export | The reader still counts the arm. Changing its S1 source ID instead is rejected. |
+
+**What can be established today.** In `35fa992:cascade/provenance.py`, `execution` appends startup and terminal records. `cascade/train.py` can rewind metrics and reward samples on resume. A request already at the target step can return before a new execution event. The raw reader checks event identity, legal in-run resume paths and the last terminal pair. Earlier launches can be counted from the original history. A difference between earliest and final start times is a clue in the export. The full event list is absent there, and the report drops the terminal event. The pool sidecar joins the final job and run digest, order and group counts. Neither the shared `s1_source_id` nor the common protocol ID distinguishes attempts of the same Stage-2 cell. Neither the optimizer rows nor checkpoint records carry a verified attempt identifier. These examples demonstrate a limit of attribution. They provide no evidence of splicing in any real run.
+
+**Evidence for a future decision.** If continuity is approved, a minimally auditable archive would need the following.
+
+1. Independently register a fresh output root and attempt ID before any training or rewind. Bind the planned cell, S1 source, model, protocol, data hash, command, scheduler job and allocation. Keep all submissions, failures and previous attempts, including commands that exit before the event writer.
+2. Retain the unedited history, terminal file, process log and six-column allocation history. Verify exactly one training start and matching successful end with null resume, a clean final parent and sole batch, and a process interval inside both. Distinguish any pre-batch requeues from new training starts.
+3. Bind every optimizer observation, reward group and checkpoint to that attempt. Check the uninterrupted step range, ordered exposures, checkpoint progression and evaluation adapter IDs. Archive authenticated ordered digests outside the candidate directory as records are produced. A final locally recomputed hash alone cannot exclude a splice that happened before hashing.
+4. Preserve the attempt identity, history and ordered-record digests, launch count, resume evidence and verification outcome through conversion, analysis and figure import. Missing original records leave continuity unknown. The raw P1 and G0 histories would need separate coverage.
 
 ## e352 pool and consumption evidence
 
@@ -49,7 +169,7 @@ The canonical JSON digest of this descriptor alone is `9d6409dfbd0ea77bc15a4ac70
 
 1. Add `"pool_history":"pool-observed.json"` to the balanced E0 manifest alongside `protocol` and `protocol_id`. Use the producer's `OBSERVED` JSON object for any completed experimental run. Its shape is `$defs.producerPool` in [input.schema.json](../analysis/input.schema.json). The root contains `kind`, `math_pool`, `complete_prompts=1920`, `runs` and `intersections`. For the latter, use completed P1 and I1 seed streams, with lexically sorted string keys such as `101/2`. Do not include questions, responses or personal identifiers.
 2. Supply each cell once with `stage`, `k`, `seed`, `job`, `terminal`, `status`, `error`, `complete`, `steps`, `model_id`, `protocol_id` (optional for G0), `run_sha256` over the exact run file, `indices` in order of use, `fresh` in order of first sampling, `order_sha256` and `counts`. Hash the compact JSON array of consumed integer indices, including repeated R batches, using the serialization below. Each of `counts.initial`, `counts.updated` and `counts.consumed` records integer `zero` and `groups`. Include a complete k 8 G0, all four P1 cells and precisely the submitted I1, I2 and R cells. G0 and P1 remain auxiliary traces.
-3. Use `python -m analysis --pool-audit pool-observed.json` for a standalone audit. Only the full conversion joins this evidence to the runs. Use `python -m analysis --e0 manifest.json --output export.json` and then `python -m analysis --experiment-input export.json`. The join checks job, run hash, model, protocol, terminal evidence, steps, both orders and all group counts. The converter projects the eight ordered `groups[].prompt_id` values per update and checks group and exposure IDs. It retains the sidecar and projected observations in the export. Use `--archive` explicitly with either command to replay pre-e352 experimental inputs under their original schema. Never add new pool metadata to old runs.
+3. Use `python -m analysis --pool-audit pool-observed.json` for a standalone audit. Only the full conversion joins this evidence to the runs. Follow the formal commands above. The join checks job, run hash, model, protocol, terminal evidence, steps, both orders and all group counts. The converter projects the eight ordered `groups[].prompt_id` values per update and checks group and exposure IDs. It retains the sidecar and projected observations in the export. Never add new pool metadata to old runs.
 
 The [SYNTHETIC prefix example](../analysis/examples/SYNTHETIC-e352-prefix.json) uses `$defs.poolExchange` for a small step-level diagnostic. The standalone checker reserves this shape for fixtures. Neither an `EXPECTED_ONLY` projection nor a `SYNTHETIC` freeze or history can serve as experimental evidence.
 
@@ -101,6 +221,7 @@ The balanced `stage2_protocol` must contain every field in this table. The reade
 | `if_cadence`, `frozen_at_ns` | `"full"` or `"sparse"` and the original positive Unix nanosecond timestamp, both identical to the plan |
 | `stage1_id`, `batch`, `shared_lr`, `budget_ok` | Reloaded S1 ID, common batch and rate from the plan, and boolean true |
 | `math_pool` for e352 | Exact five-field descriptor above, included in the canonical protocol ID |
+| `s1_source_id` for EXPERIMENT | External S1 source ID, included in the protocol hash and checked against the merge, runs, evaluations and both KL domains |
 | `p1`, `grid_pp` | Original four P1 records, k 1 and 8 crossed with seeds 101 and 102. Each has `k`, `seed`, `lr`, `step=48`, `complete=true`, `collapse=false` and `gain_pp`. The five levels must agree with the two means and the plan. |
 
 Store integer fields as JSON integers. The runtime rejects booleans and values like `5.0` even when a schema validator treats an integral float as an integer. The protocol file contains no `protocol_id` field. Compute the external ID over the entire decoded object `p`, including any extra metadata such as `initial_p1` and the SYNTHETIC marker.
@@ -184,7 +305,7 @@ The 2026-12-12 dual-domain supplement preserves math as the primary H2 predictor
 
 Use `if_cadence: "full"` by default. When the IF timing gate triggers, declare `"sparse"` before outcomes. I1 always needs math KL at every 16-step evaluation. In sparse mode, IF KL still needs steps 0, 48, 96, 144 and **both** adjacent measured checkpoints of every first chronological crossing of a frozen level, including an exact right endpoint. Only a non-anchor I1 step outside these brackets can omit IF. Optional extra scores cannot change the selected brackets. A missing IF value stays null in other sensitivities. Both self scores must be exactly zero. A missing formal domain cannot become an archived math-only record.
 
-Formal `EXPERIMENT` conversion requires evaluation, KL and reference `formal=true`. Evaluation and KL step numbers must equal each other and the manifest step. The bank has a fixed `responses_sha256`, `token_sha256` and `sources_sha256` for both holdouts. Source hashes must equal the pinned producer's `hpc/data.sha256`. Each evaluation preserves `eval_evidence` and each KL score preserves `kl_evidence` so the normalized reader can recheck steps, identities and scope. Scope `dual` requires both domains. Scope `i1_savings` requires the approved sparse I1 path, math alone and a valid savings decision hash, stable within run. Diagnostic scope fails. Actual response and token bytes are verified by the producer. This offline interface checks the hashes in the records.
+Formal `EXPERIMENT` conversion requires evaluation, KL and reference `formal=true`. Evaluation and KL step numbers must equal each other and the manifest step. The bank has a fixed `responses_sha256`, `token_sha256` and `sources_sha256` for both holdouts. Source hashes must equal the pinned producer's `hpc/data.sha256`. Each evaluation preserves `eval_evidence` and each KL score preserves `kl_evidence` so the normalized reader can recheck steps, identities and scope. Scope `dual` requires both domains. Scope `i1_savings` requires the approved sparse I1 path, math alone and a valid savings decision hash, stable within run. Diagnostic scope fails. See the KL trace requirements above.
 
 `H2_if` repeats the same regressions on the same targets and fold IDs. `H2_comparison.rmse_if_minus_math_pp` subtracts the pooled math leave-k-out KL-only RMSE from the corresponding IF error. Negative values indicate smaller IF error. The lower-error domain must itself reach in-sample R² ≥ 0.60 and strictly beat the paired training-fold mean baseline. If it fails either test or the domains tie, `decision` is `both_failed` and `winner` is null. The signed difference remains available. Undefined fits leave the comparison unavailable with a null difference. Math remains primary. The separate H2 support checks below retain the log₂(k) improvement criterion.
 
@@ -194,7 +315,7 @@ Formal `EXPERIMENT` conversion requires evaluation, KL and reference `formal=tru
 
 `python -m analysis --e0-metrics metrics.jsonl` audits one training file, strips prompts, generations and array data, and prints a `DIAGNOSTIC_ONLY` report with the file SHA-256, observed scalar fields, missing fields by step, duplicates, and gaps relative to 144 updates. This mode cannot generate an analysis input. A diagnostic with fewer steps can be complete for its own purpose. No reward sum or count is reconstructed from a rounded mean.
 
-Use `python -m analysis --e0 manifest.json --output export.json` for joined data. The following archived v2.2 **SYNTHETIC** example shows one deliberately incomplete run. For a balanced manifest add the producer protocol file and digest and substitute the balanced plan specified above. The file and directory names are relative to the manifest. Original POSIX or Windows adapter paths are join keys only. No remote path is opened.
+Use `python -m analysis --e0 manifest.json --output export.json` for joined synthetic data. Formal runs also require the four S1 evidence arguments above. The following archived v2.2 **SYNTHETIC** example shows one deliberately incomplete run. For a balanced manifest add the producer protocol file and digest and substitute the balanced plan specified above. The file and directory names are relative to the manifest. Original POSIX or Windows adapter paths are join keys only. No remote path is opened.
 
 ```json
 {
@@ -218,8 +339,8 @@ Use `python -m analysis --e0 manifest.json --output export.json` for joined data
 ```
 
 1. Package `run.json` and `metrics.jsonl` in each training directory. Use explicit I1, I2 or R stage, math and an adapter. Require trainer protocol 2.2 for the balanced design. Archived conversions accept 2.1 or a consistent set of 2.2 runs bound by ID to the matching archived protocol and plan. I1 and I2 use disjoint rollout batches. The converter recomputes the model ID from the recorded fingerprint, checks the training data digest and batch across arms, and joins each `cascade-train-v2.1` row to its run metadata. It checks reward count = 8 × batch, integral reward sum, mean reward, generation policy step, lag, reuse and bias correction. It preserves logged trainer `loss` and `dapo_loss` separately in `training_audit`. Only benchmark decisions enter IF loss. Training `kl_sum` never enters H2.
-2. Supply `cascade-eval-v2.1` `summary.json` and `traces.jsonl` under each evaluation directory, including S1. The reader joins unique MATH IDs and decimal IFEval keys across all checkpoints, checks strict prompt booleans against instruction decisions, and reconciles counts, fractional accuracy, dataset hashes and greedy settings. No predictions are generated from panel averages. Other known benchmarks are ignored.
-3. Supply `cascade-kl-v2.1` `summary.json` under each KL directory. Use one v3 bank with 256 prompts × 4 responses per domain. Each domain retains its own fixed active-token count. Supply both measured no-adapter S1 identity scores. Check both the per-response and per-active-token means against each nats sum. Evaluation and KL must agree on the model ID, adapter ID and checkpoint path ending in `checkpoint-{step}`. S1 requires explicit null adapter paths and IDs. I2 and R may omit forward KL altogether.
+2. Supply `cascade-eval-v2.1` `summary.json` and `traces.jsonl` under each evaluation directory, including S1. The reader joins unique MATH IDs and decimal IFEval keys across all checkpoints, checks strict prompt booleans against instruction decisions, and reconciles counts, fractional accuracy, dataset hashes and greedy settings. Formal panels must meet the coverage rules above. Historical SYNTHETIC replay uses only the two core benchmarks.
+3. Supply `cascade-kl-v2.1` `summary.json` and formal `traces.jsonl` under each KL directory. Use one v3 bank with 256 prompts × 4 responses per domain. Each domain retains its own fixed active-token count. Supply both measured no-adapter S1 identity scores. Check both the per-response and per-active-token means against each nats sum. Evaluation and KL must agree on the model ID, adapter ID and checkpoint path ending in `checkpoint-{step}`. S1 requires explicit null adapter paths and IDs. I2 and R may omit forward KL altogether.
 4. Run `python -m analysis --synthetic-input export.json` for labeled test data or `--experiment-input` for a separately stored `EXPERIMENT` export. Use `--archive` for pre-e352 experimental data. Explicitly failed runs can retain partial trajectories. Entirely absent arms appear in `missing_arms`. Missing required evidence for a submitted record can produce `cascade-e0-partial-1`, a list of issues and **exit 1**. The analysis reader refuses that schema. Malformed data or contradictory joins produce **exit 2**. Never relabel partial data to bypass validation.
 
 **Execution and checkpoint evidence.** Include `execution.json` and `events.jsonl` in each training directory. The last event must equal the execution record. Stage, seed, k, model ID and training data hash must match the run. The final attempt must target 144 steps. An interrupted attempt can end at its opening `incomplete` event. Other outcomes need a matching start and end. The latest attempt supplies `status` and `adapter_root`. Legacy manifest hints are accepted only when consistent. For each evaluated step t, copy the relative path `checkpoint-t/checkpoint.json` under the local training directory. Its step, original absolute adapter path under the execution root, model ID and adapter ID must agree with both the evaluation and any KL summary. The reader checks the raw-response / scored-answer split when response text is present and checks the instruction count and aggregate strict accuracy when supplied.

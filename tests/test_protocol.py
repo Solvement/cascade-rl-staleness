@@ -72,24 +72,26 @@ def test_capacity_cut_order():
 
 
 @pytest.mark.parametrize("stage", ["P1", "I1", "I2", "R"])
-def test_stage2_fails_closed(stage, tmp_path, monkeypatch):
+def test_stage2_fails_closed(stage, tmp_path, monkeypatch, s1_run, analysis_exchange):
     args = NS(model=None, stage=stage, stage1_id=None)
     with pytest.raises(ValueError, match="merged"):
         validate_stage2(args)
+    tmp_path = tmp_path/"merged"
+    tmp_path.mkdir()
     args.model = tmp_path
     (tmp_path / "config.json").write_text("{}")
     (tmp_path / "model.safetensors").write_bytes(b"merged")
     expected = content_id(model_fingerprint(tmp_path))
     meta = dict(model_id=expected, source_id=content_id(QWEN["sha256"]),
                 premerge_to_reload_max_abs=.002, premerge_to_reload_mean_abs=.001,
-                merged_to_reload_max_abs=0, repeat_max_abs=0)
+                merged_to_reload_max_abs=0, repeat_max_abs=0, **s1_run(expected))
     (tmp_path / "merge.json").write_text(json.dumps(meta))
     args.stage1_id = "wrong"
     with pytest.raises(ValueError, match="content ID"):
         validate_stage2(args)
     args.stage1_id = expected
     args.protocol = tmp_path / "frozen.json"
-    p = dict(stage1_id=expected, shared_lr=1e-5, batch=8, cut_level=0,
+    p = dict(stage1_id=expected, s1_source_id=meta["s1_source_id"], shared_lr=1e-5, batch=8, cut_level=0,
              p1=pilot(), budget_ok=True, grid_pp=[.62, 1.24, 1.86, 2.48, 3.1])
     args.protocol.write_text(json.dumps(p))
     args.protocol_id = content_id(p)
@@ -97,6 +99,15 @@ def test_stage2_fails_closed(stage, tmp_path, monkeypatch):
                       domain="math", steps=48 if stage == "P1" else 144, save_steps=8,
                       length=2048, full=False, repeat=stage == "R", beta=.05 if stage == "I2" else 0)
     assert validate_stage2(args) == p
+    changed = dict(p, s1_source_id="0"*64)
+    args.protocol.write_text(json.dumps(changed))
+    with pytest.raises(ValueError, match="Protocol S1 source"):
+        validate_stage2(NS(**{**vars(args), "protocol_id": content_id(changed)}))
+    args.protocol.write_text(json.dumps(p))
+    (tmp_path / "merge.json").write_text(json.dumps(dict(meta, diagnostic_only=True)))
+    with pytest.raises(ValueError, match="diagnostic"):
+        validate_stage2(args)
+    (tmp_path / "merge.json").write_text(json.dumps(meta))
     for key, value in [("steps", 16), ("batch", 32), ("learning_rate", 5e-6), ("protocol_id", "other")]:
         with pytest.raises(ValueError):
             validate_stage2(NS(**{**vars(args), key: value}))
@@ -106,9 +117,14 @@ def test_stage2_fails_closed(stage, tmp_path, monkeypatch):
                 validate_stage2(NS(**{**vars(args), "k": k, "seed": 4}))
     if stage != "P1":
         args.protocol = tmp_path / "balanced.json"
-        options = dict(stage1_id=expected, batch=8, shared_lr=1e-5, budget_ok=True,
+        options = dict(stage1_id=expected, stage1_model=tmp_path, batch=8, shared_lr=1e-5, budget_ok=True,
                        p1=pilot(), if_cadence="full")
         args.protocol_id = freeze_balanced(args.protocol, **options)
+        frozen = json.loads(args.protocol.read_bytes())
+        assert frozen["s1_source_id"] == meta["s1_source_id"]
+        if stage == "I1":
+            analysis_exchange("protocol", args.protocol, meta["s1_source_id"])
+        assert content_id(frozen) == args.protocol_id != content_id(dict(frozen, s1_source_id="0"*64))
         # A real Windows clock tick can encompass both write and validation.
         # Prove the exact boundary and simulate only the subsequent read time.
         stamp = json.loads(args.protocol.read_bytes())["frozen_at_ns"]

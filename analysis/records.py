@@ -21,7 +21,13 @@ from .design import (
 from .metrics import crossing
 from . import pool
 from .pool_exchange import from_export
-from .formal import check_reference, check_merge, check_evidence
+from .formal import (
+    check_reference,
+    check_merge,
+    check_evidence,
+    source_join,
+    require_matched_panels,
+)
 from .systems import systems
 
 END = 144
@@ -242,9 +248,9 @@ def read_run(key, raw, doc, baseline, base_errors):
             require(
                 "id" not in raw or raw["id"] == name, "run ID differs from planned cell"
             )
-        elif "protocol_id" in raw:
+        elif doc["kind"] == "EXPERIMENT" or "protocol_id" in raw:
             require(
-                "protocol_id" in doc and raw["protocol_id"] == doc["protocol_id"],
+                "protocol_id" in doc and raw.get("protocol_id") == doc["protocol_id"],
                 "run protocol ID mismatch",
             )
         require(
@@ -267,6 +273,7 @@ def read_run(key, raw, doc, baseline, base_errors):
         if raw.get("status") == "complete" and raw["wall_seconds"] is None:
             errors.append("missing wall time")
         if doc["kind"] == "EXPERIMENT":
+            source_join(raw, doc["merge"]["s1_source_id"])
             require(
                 "execution" in raw and isinstance(raw.get("training_audit"), dict),
                 "missing formal training evidence",
@@ -299,6 +306,26 @@ def read_run(key, raw, doc, baseline, base_errors):
     evals, dup_e = index_records(raw.get("evals"), STEPS[1:], "evals", errors)
     observed = raw.get("training_audit", {}).get("observations", [])
     if plan and doc["kind"] == "EXPERIMENT":
+        for row in (raw["execution"], raw["training_audit"], *updates.values()):
+            source_join(row, doc["merge"]["s1_source_id"], required=False)
+        require(isinstance(raw.get("evals"), list), "missing evaluation records")
+        # Check even conflicting duplicates before index_records can omit them.
+        for row in raw["evals"]:
+            require(
+                isinstance(row, dict)
+                and type(row.get("step")) is int
+                and row["step"] in STEPS[1:],
+                "invalid formal evaluation step",
+            )
+            check_evidence(
+                row,
+                row["step"],
+                doc["kl_reference"],
+                allow_savings=sparse,
+                require_kl=stage == "I1",
+                stage=stage,
+                baseline=doc["s1"],
+            )
         require(
             isinstance(observed, list)
             and all(isinstance(row, dict) for row in observed)
@@ -306,6 +333,7 @@ def read_run(key, raw, doc, baseline, base_errors):
             "training audit steps mismatch",
         )
         for row in observed:
+            source_join(row, doc["merge"]["s1_source_id"], required=False)
             update = updates[row["step"]]
             require(
                 type(row.get("seed")) is int
@@ -355,13 +383,6 @@ def read_run(key, raw, doc, baseline, base_errors):
     savings_ids = set()
     for step in sorted(evals):
         if plan and doc["kind"] == "EXPERIMENT":
-            check_evidence(
-                evals[step],
-                step,
-                doc["kl_reference"],
-                allow_savings=sparse and stage == "I1",
-                require_kl=stage == "I1",
-            )
             digest = evals[step].get("kl_evidence", {}).get("savings_sha256")
             if digest is not None:
                 savings_ids.add(digest)
@@ -380,6 +401,14 @@ def read_run(key, raw, doc, baseline, base_errors):
     peak = max((p["gain"] for p in points if p["gain"] is not None), default=None)
     known = len(points) == len(STEPS) and all(p["gain"] is not None for p in points)
     target = plan["gain_levels_pp"][-1] if plan else 3
+    if (
+        doc["kind"] == "EXPERIMENT"
+        and stage != "R"
+        and known
+        and not errors
+        and collapse is None
+    ):
+        require_matched_panels(points, evals, plan["gain_levels_pp"])
     if sparse and stage == "I1" and known and not errors and collapse is None:
         for level in plan["gain_levels_pp"]:
             if level <= peak:
@@ -391,6 +420,11 @@ def read_run(key, raw, doc, baseline, base_errors):
                     )
     return {
         "id": name,
+        **(
+            {"s1_source_id": raw["s1_source_id"], "protocol_id": raw["protocol_id"]}
+            if doc["kind"] == "EXPERIMENT"
+            else {}
+        ),
         "model_id": raw.get("model_id"),
         "started_ns": raw.get("started_ns"),
         "wall_seconds": raw.get("wall_seconds"),
@@ -416,11 +450,11 @@ def read_run(key, raw, doc, baseline, base_errors):
     }
 
 
-def read(doc):
-    return read_with_pool(doc)[0]
+def read(doc, *, s1_files=None):
+    return read_with_pool(doc, s1_files=s1_files)[0]
 
 
-def read_with_pool(doc):
+def read_with_pool(doc, *, s1_files=None):
     if (
         not isinstance(doc, dict)
         or doc.get("schema") not in (LEGACY, CURRENT, BALANCED, pool.EXPORT)
@@ -454,7 +488,12 @@ def read_with_pool(doc):
             "expected dual KL and reloaded S1 ID",
         )
         validate_merge(doc.get("merge"), doc["s1_id"])
-        if balanced or "protocol_id" in doc or "stage2_protocol" in doc:
+        if (
+            doc["kind"] == "EXPERIMENT"
+            or balanced
+            or "protocol_id" in doc
+            or "stage2_protocol" in doc
+        ):
             validate_protocol(
                 doc["plan"],
                 doc.get("stage2_protocol"),
@@ -462,6 +501,10 @@ def read_with_pool(doc):
                 kind=doc["kind"],
             )
     else:
+        require(
+            doc["kind"] == "SYNTHETIC",
+            "legacy schema cannot establish formal S1 source evidence",
+        )
         require(
             "plan" not in doc
             and "merge" not in doc
@@ -502,8 +545,11 @@ def read_with_pool(doc):
             "KL reference model or cache mismatch",
         )
     if (doc["schema"] == CURRENT or balanced) and doc["kind"] == "EXPERIMENT":
-        check_merge(doc["merge"])
-        check_reference(ref)
+        check_merge(doc["merge"], s1_files=s1_files)
+        source_join(doc["stage2_protocol"], doc["merge"]["s1_source_id"])
+        for extra in (doc, doc["plan"], ref):
+            source_join(extra, doc["merge"]["s1_source_id"], required=False)
+        check_reference(ref, source_id=doc["merge"]["s1_source_id"])
         check_evidence(doc["s1"], 0, ref, allow_savings=False, require_kl=True)
     baseline = checkpoint(doc["s1"], 0, None, errors, True, dual)
     audit = from_export(doc) if amended else None

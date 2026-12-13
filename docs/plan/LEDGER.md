@@ -120,3 +120,28 @@ The [51 allocation rows](e0-attempts.csv) sum to **5,704 s** including 115 new s
 | Plus IF8 transition reserve of 136 s | 7,523 | **10,477** |
 
 The guard counted 1,064 s for the nine configurations including the 136 s monitoring reserve. Use **125 min 23 s spent, 174 min 37 s remaining** for conservative planning. Do not bill the 1,064 s on top of 928 s. Cumulative provisioning is 5,312 + 928 = 6,240 s, or 6,376 s with the additional interval reserve. The live share at 21:17:12 showed 865 of 18,000 GPU-min raw, nominal balance 17,135 min, and TRESRunMins 23. Subtracting that field as a further precaution gives 17,112 min. Its meaning for the final bill is unverified. The raw increase since preflight was 12 minutes while allocation rows show 928 s. Keep the higher allocation-based expense in the project ledger. No additional GPU request is authorized.
+
+### December 13 UTC production accounting under e297
+
+The owner replaced the earlier diagnostic cap with the live course balance. Only single A100 allocations are listed here. Use the parent rows from duplicate-aware Slurm accounting once each. The batch and extern steps share the allocation. A successful cloud startup can reset the displayed start time in Slurm, so these row totals need not reproduce every second of observed configuration or the association counter.
+
+| ID | Work | Failed configuration seconds in retained rows | Last allocation seconds | Total A100 minutes | State |
+| --- | --- | ---: | ---: | ---: | --- |
+| 76343 | Original S1 | 275 | 7,213 | 124.80 | FAILED at process teardown |
+| 76348 | Frozen base MATH filter | 186 | 4,829 | 83.58 | COMPLETED, original count gate failed |
+| 76368 | B0 greedy then sample | 0 | 10,994 at 05:20:42 | 183.23 so far | RUNNING |
+| 76421 | S1 isolated recovery | 52 | 699 | 12.52 | FAILED |
+| 76450 | Original Qwen3 IFEval | 0 | 239 | 3.98 | COMPLETED |
+| 76456 | Prefix comparison | 0 | 721 | 12.02 | FAILED at pre-step-9 instrumentation |
+| 76486 | Prefix comparison | 0 | 1,295 | 21.58 | FAILED at V0 residual check |
+| 76561 | V0 shutdown and conditional prefixes | 0 | 109 | 1.82 | FAILED before training, SIGSEGV |
+| 76564 | Bound callbacks and prefix comparison | 0 | 3,356 | 55.93 | COMPLETED, strict equality failed |
+| 76595 | First replacement S1 | 0 | 1,841 at 05:20:42 | 30.68 so far | RUNNING |
+
+At 04:14:23 UTC, after the original S1 exit, raw GPU use was 1,234/18,000 minutes and the running allocation field was 1,112 minutes. At 04:23:52 UTC these fields were 1,245 and 1,282. The running field reserves time. Do not charge it in addition to actual use. The apparent provisioning start of 76564 was 04:23:40 UTC and the actual batch start was 04:25:31. Only 76368 and 76564 were using GPUs during the subsequent comparison. Zero-GPU sessions 76476, 76543, 76546 and 76553 add no GPU charge. The two held startup failures were cancelled before the single successful serial replacement.
+
+At 04:48:36 UTC, before submitting the first replacement S1, use was 1,290/18,000 and TRESRunMins was 1,238. The new submission at 04:48:48 was configuring at 04:49:11 and began its batch at 04:50:04. At 05:20:42 the three concurrent jobs above were running. Use was 1,389/18,000 and TRESRunMins was 1,738. Zero-card session 76553 ended after 2,250 seconds. OOD displayed Completed but the later accounting row showed CANCELLED by 0 and a cancelled batch. The reason is unknown. The sole replacement interactive session was 76598.
+
+The 05:07:13 UTC read-only partition query listed c12m85-a100-1, c24m170-a100-2 and a100-4-std as UP with MaxTime=UNLIMITED and AllowAccounts/AllowQos=ALL. The course association and normal QOS both showed an empty MaxWall field. This establishes no six-hour limit in those records. It does not establish guaranteed runtime, uninterrupted availability or granted multi-GPU capacity. Slurm assigned 20, 3 and 10 hours to 76368, 76564 and 76595 respectively. The observed time and the requested time are distinct.
+
+Job 76564, DBIndex 15404150992721741824, ran from 04:25:31 through 05:21:27 UTC. Parent, batch and extern each reported COMPLETED 0:0 and 3,356 seconds. Count the parent once. No replacement comparison was submitted. Only 76368 and 76595 remained as GPU jobs at 05:21:32.

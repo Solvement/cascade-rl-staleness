@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 import random
 from hashlib import file_digest
 from pathlib import Path
@@ -101,6 +102,8 @@ def sample_reference(args):
         "responses_sha256": bank_digest(bank),
     }
     if formal:
+        metadata["s1_source_id"] = os.environ["CASCADE_S1_SOURCE_ID"]
+        metadata["domain_banks"] = contract.domain_banks(metadata, rows)
         contract.check_bank(metadata, rows, args.stage1_id)
     write_json(args.output_dir / "reference.json", metadata)
     return metadata
@@ -134,6 +137,13 @@ def score_checkpoint(args):
     fingerprint = model_fingerprint(model)
     if formal:
         require_stage1(model, args.stage1_id, args.current_adapter, args.step, fingerprint)
+        if metadata.get("s1_source_id") != os.environ["CASCADE_S1_SOURCE_ID"]:
+            raise ValueError("KL bank belongs to a different S1 execution")
+        if args.current_adapter:
+            run = json.loads((args.current_adapter.parent / "run.json").read_bytes())
+            if (run.get("s1_source_id") != metadata["s1_source_id"] or run.get("model_id") != args.stage1_id
+                    or (args.if_savings and run.get("stage") != "I1")):
+                raise ValueError("Wrong S1 execution or savings stage in KL adapter run")
     if content_id(fingerprint) != metadata["model_id"]:
         raise ValueError("Frozen model differs from the sampled checkpoint")
     load = Phase(device)
@@ -165,10 +175,14 @@ def score_checkpoint(args):
             "forward_kl_nats_per_response": total / len(values),
             "n_active_tokens": active_tokens[domain], "n_responses": len(values),
         }
+        if formal:
+            metrics[domain].update(domain=domain, s1_source_id=metadata["s1_source_id"],
+                                   bank_id=metadata["domain_banks"][domain]["bank_id"])
     summary = {
         "schema": "cascade-kl-v2.1", "adapter_id": adapter_id(args.current_adapter),
         "startup_seconds": ready - started, "scoring_seconds": perf_counter() - ready,
         "reference": metadata, "timing": phases, "formal": formal,
+        "s1_source_id": metadata["s1_source_id"] if formal else None,
         "scope": ("dual" if "if" in domains else "i1_savings") if formal else "diagnostic",
         "step": getattr(args, "step", None), "roles": {"math": "primary", "if": "secondary"},
         "savings_sha256": bank_digest(args.if_savings) if getattr(args, "if_savings", None) else None,

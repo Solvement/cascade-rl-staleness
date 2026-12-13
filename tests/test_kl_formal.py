@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 from types import SimpleNamespace as NS
 
 import pytest
@@ -9,7 +11,7 @@ from cascade.provenance import QWEN, adapter_id, content_id, file_sha256, model_
 
 
 @pytest.fixture
-def merged(tmp_path):
+def merged(tmp_path, s1_run):
     model = tmp_path / "merged"
     model.mkdir()
     write_json(model / "config.json", {})
@@ -18,7 +20,7 @@ def merged(tmp_path):
     write_json(model / "merge.json", dict(
         source_id=content_id(QWEN["sha256"]), model_id=model_id,
         premerge_to_reload_max_abs=.03, premerge_to_reload_mean_abs=.01,
-        merged_to_reload_max_abs=0., repeat_max_abs=0.))
+        merged_to_reload_max_abs=0., repeat_max_abs=0., **s1_run(model_id)))
     return model, model_id
 
 
@@ -58,6 +60,9 @@ def test_formal_domains_and_savings(tmp_path):
     with pytest.raises(ValueError, match="savings"):
         rules.select_domains(args)
     write_json(args.if_savings, dict(decision, extra_if_hours=8.1))
+    with pytest.raises(ValueError, match="savings"):
+        rules.select_domains(args)
+    write_json(args.if_savings, dict(decision, deadline_risk=True))
     for step in (0, 16, 32, 48, 96, 144):
         args.step = step
         with pytest.raises(ValueError, match="together"):
@@ -66,7 +71,7 @@ def test_formal_domains_and_savings(tmp_path):
     assert rules.select_domains(args) == ["math"]
 
 
-def test_complete_bank_and_independent_denominators(merged, tmp_path, monkeypatch):
+def test_complete_bank_and_independent_denominators(merged, tmp_path, monkeypatch, analysis_exchange):
     from cascade import eval_kl
     model, expected = merged
     sources = {}
@@ -74,14 +79,19 @@ def test_complete_bank_and_independent_denominators(merged, tmp_path, monkeypatc
         path = sources[domain] = tmp_path / f"{domain}.jsonl"
         path.write_text("".join(json.dumps({"prompt": f"{domain}-{i}"}) + "\n"
                                 for i in range(256)), encoding="utf-8")
-    monkeypatch.setattr(rules, "HOLDOUTS", {d: file_sha256(p) for d, p in sources.items()})
+    if data := os.environ.get("CASCADE_KL_TEST_HOLDOUTS"):
+        sources = {d: Path(data)/f"{d}_holdout.jsonl" for d in sources}
+        rules.check_sources(sources)
+    else:
+        monkeypatch.setattr(rules, "HOLDOUTS", {d: file_sha256(p) for d, p in sources.items()})
+    math_prompts = {r["prompt"] for r in read_jsonl(sources["math"])}
 
     class Engine:
         def __init__(self, *args, **kwargs):
             self.tokenizer = self
 
         def apply_chat_template(self, messages, **kwargs):
-            return [1 if messages[0]["content"].startswith("math") else 2]
+            return [1 if messages[0]["content"] in math_prompts else 2]
 
         def generate(self, tokens, **kwargs):
             assert kwargs["temperature"] == 1.0 and kwargs["n"] == 4
@@ -104,10 +114,36 @@ def test_complete_bank_and_independent_denominators(merged, tmp_path, monkeypatc
                 num_prompts=256, max_model_len=4096, max_new_tokens=2048, gpu_memory_utilization=.8,
                 output_dir=bank, batch_size=64, responses_per_prompt=4)
     meta = kl.sample_reference(sample)
+    if data:
+        analysis_exchange("bank", bank, os.environ["CASCADE_S1_SOURCE_ID"])
     score = NS(formal=True, stage1_id=expected, step=0, current_adapter=None, if_savings=None,
                reference_dir=bank, domains=None, device="cpu", logit_chunk_size=4, output_dir=tmp_path / "out")
     result = kl.score_checkpoint(score)
     assert result["scope"] == "dual"
+    banks = meta["domain_banks"]
+    assert set(banks) == {"math", "if"}
+    assert banks["math"]["rows_sha256"] != banks["if"]["rows_sha256"]
+    assert result["s1_source_id"] == json.loads((model/"merge.json").read_bytes())["s1_source_id"]
+    for d, entry in banks.items():
+        assert entry["domain"] == d and entry["responses"] == 1024
+        assert result["metrics"][d]["bank_id"] == entry["bank_id"]
+        assert entry["s1_source_id"] == result["s1_source_id"] == result["metrics"][d]["s1_source_id"]
+        assert entry["bank_id"] == content_id({k: v for k, v in entry.items() if k != "bank_id"})
+    for other in ({"math": banks["math"]}, dict(banks, math=banks["if"]),
+                  dict(banks, math=dict(banks["math"], s1_source_id="0"*64))):
+        write_json(bank/"reference.json", dict(meta, domain_banks=other))
+        with pytest.raises(ValueError, match="domain bank"):
+            kl.score_checkpoint(score)
+    write_json(bank/"reference.json", dict(meta, s1_source_id="0"*64))
+    with pytest.raises(ValueError, match="different S1 execution"):
+        kl.score_checkpoint(score)
+    write_json(bank/"reference.json", meta)
+    original = json.loads((model/"merge.json").read_bytes())
+    write_json(model/"merge.json", dict(original, diagnostic_only=True))
+    for action, args in [(kl.sample_reference, sample), (kl.score_checkpoint, score)]:
+        with pytest.raises(ValueError, match="diagnostic"):
+            action(args)
+    write_json(model/"merge.json", original)
     for d, tokens, mean in [("math", 2560, .125), ("if", 3584, .5)]:
         metrics = result["metrics"][d]
         assert (metrics["n_active_tokens"], metrics["forward_kl_nats_sum"],
@@ -141,4 +177,9 @@ def test_gate_rejects_source_switch_before_engine(merged, tmp_path, monkeypatch)
     args.baseline_summary = tmp_path / "baseline.json"
     write_json(args.baseline_summary, {"model_id": "other", "step": 0, "formal": True})
     with pytest.raises(ValueError, match="Baseline"):
+        evaluate.evaluate(args)
+    meta = json.loads((model/"merge.json").read_bytes())
+    del meta["diagnostic_only"]
+    write_json(model/"merge.json", meta)
+    with pytest.raises(ValueError, match="diagnostic"):
         evaluate.evaluate(args)

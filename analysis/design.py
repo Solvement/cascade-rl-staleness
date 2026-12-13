@@ -183,6 +183,8 @@ def validate_protocol(plan, p, digest, *, kind=None):
             and (kind is None or p["kind"] == kind),
             "protocol kind differs from export",
         )
+    if kind == "EXPERIMENT":
+        require(sha(p.get("s1_source_id")), "missing frozen protocol S1 source ID")
     if "math_pool" in p or "math_pool" in plan:
         require(is_balanced(plan), "math_pool requires the balanced design")
         check_pool(p.get("math_pool"), plan, p)

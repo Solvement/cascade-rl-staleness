@@ -1,0 +1,75 @@
+{
+  "kind": "SYNTHETIC",
+  "revision": "8c511154dd46286c3f0e39e5850b4dd12f06183f",
+  "exchange_sha256": "e37a53284e38e963433cc54d0ca07a2e8b967f0634361588d40699d99303423f",
+  "examples": {
+    "0": {
+      "canonical_id": "8b566f840d914e3f7d4d48640f6a3fd97d873daf0853ccbff0c9e36a266c2568",
+      "files": 12,
+      "boundaries": {
+        "blank_step_dbindex": "accepted",
+        "batch_end_plus_2s": "accepted",
+        "batch_end_plus_2000001us": "rejected",
+        "process_end_plus_1s": "rejected"
+      },
+      "writer_matches_local_oracle": true,
+      "published_fixture_eligible": false
+    },
+    "3": {
+      "canonical_id": "0de9a037c40f4a9ade4beb396af7369636dedd4ad4e5f547a51db8e30410b71a",
+      "files": 12,
+      "boundaries": {
+        "blank_step_dbindex": "accepted",
+        "batch_end_plus_2s": "accepted",
+        "batch_end_plus_2000001us": "rejected",
+        "process_end_plus_1s": "rejected"
+      },
+      "writer_matches_local_oracle": true,
+      "published_fixture_eligible": false
+    }
+  },
+  "failed_archive": {
+    "kind": "FAILED_DIAGNOSTIC_ONLY",
+    "job": "76343",
+    "accounting_bytes": 490,
+    "accounting_sha256": "61d9282cfcd406f621bf43d2b5af6b7db6bc6fda1aa368552d91bb550f4bacbd",
+    "parent": "FAILED 1:0",
+    "batch": "FAILED 1:0",
+    "rejected_by_both": true,
+    "relabelled_failed_history_rejected": true,
+    "reported_log_sha256": "56514ef45984010e3926652b4b9677e300bd65bc73932488ad594708141beb3e",
+    "log_bytes_verified": false
+  },
+  "disposable_formal_checks": [
+    {
+      "kind": "SYNTHETIC",
+      "requeues": 0,
+      "producer_seal": true,
+      "convert": true,
+      "read": true,
+      "simulated_downstream_panels": [
+        "full",
+        "core"
+      ],
+      "downstream_substitution_rejected": true,
+      "rehashed_substitution_rejected": true,
+      "failed_job_rejected": true,
+      "matched_inference": "unavailable"
+    },
+    {
+      "kind": "SYNTHETIC",
+      "requeues": 3,
+      "producer_seal": true,
+      "convert": true,
+      "read": true,
+      "simulated_downstream_panels": [
+        "full",
+        "core"
+      ],
+      "downstream_substitution_rejected": true,
+      "rehashed_substitution_rejected": true,
+      "failed_job_rejected": true,
+      "matched_inference": "unavailable"
+    }
+  ]
+}

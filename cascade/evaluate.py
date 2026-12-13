@@ -3,6 +3,7 @@
 import argparse
 import importlib
 import json
+import os
 import re
 import sys
 from decimal import Decimal
@@ -16,7 +17,8 @@ from cascade.eval_assets import (
     append_jsonl, prepare, read_jsonl, write_json,
 )
 from cascade.eval_backend import VLLM, add_model_args, chat_tokens, local_model, positive_int
-from cascade.provenance import adapter_id, content_id, model_fingerprint, require_stage1
+from cascade.eval_contract import FROZEN, read_parts, verify_inputs
+from cascade.provenance import adapter_id, content_id, file_sha256, model_fingerprint, require_stage1
 
 GSM_NUMBER = re.compile(
     r"^[ \t]*####[ \t]*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)[ \t]*\.?[ \t\r]*$",
@@ -82,8 +84,8 @@ def evaluate(args):
     assets = args.assets_dir.resolve()
     manifest = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))
     formal = getattr(args, "formal", False)
-    if formal and (not args.model or args.step is None or args.limit or args.chat_template):
-        raise ValueError("Formal S1/S2 evaluation requires a full panel for a specified model and step")
+    if formal and (not args.model or args.step is None or args.limit is not None or args.chat_template):
+        raise ValueError("Formal evaluation requires uncropped benchmarks and the native template")
     model = local_model(args)
     if formal:
         require_stage1(model, args.stage1_id, args.adapter, args.step)
@@ -102,21 +104,42 @@ def evaluate(args):
     baseline = None
     if args.baseline_summary:
         baseline = json.loads(args.baseline_summary.read_text(encoding="utf-8"))
-        if formal and (baseline.get("model_id") != args.stage1_id or baseline.get("step") != 0
-                       or not baseline.get("formal") or baseline.get("adapter_id") is not None):
+        if formal and (baseline.get("s1_source_id") != os.environ["CASCADE_S1_SOURCE_ID"]
+                       or baseline.get("model_id") != args.stage1_id or baseline.get("step") != 0
+                       or baseline.get("formal") is not True or baseline.get("adapter_id") is not None
+                       or baseline.get("panel_contract_id") != content_id(FROZEN)
+                       or baseline.get("panel_complete") is not True
+                       or set(baseline.get("metrics", {})) != set(BENCHMARKS)
+                       or any(baseline.get(k) != v for k, v in FROZEN["greedy"].items())):
             raise ValueError("Baseline must be the frozen merged S1 step zero")
         for benchmark, (rows, digest) in datasets.items():
             reference = baseline["metrics"].get(benchmark, {})
             if (reference.get("dataset_sha256"), reference.get("n")) != (digest, len(rows)):
                 raise ValueError(f"The baseline uses different {benchmark} rows")
 
-    engine = VLLM(model, args.adapter, max_model_len=args.max_model_len,
-                  gpu_memory_utilization=args.gpu_memory_utilization, seed=args.seed)
+    panel = {"panel_role": "diagnostic", "panel_scope": "diagnostic", "panel_complete": False}
+    binding, reused = {}, {}
+    if formal:
+        panel = verify_inputs(args, manifest, datasets, os.environ["CASCADE_S1_SOURCE_ID"])
+        binding["s1_source_id"] = os.environ["CASCADE_S1_SOURCE_ID"]
+    if getattr(args, "reuse_panel", None):
+        if not panel["panel_complete"]:
+            raise ValueError("Only a full panel can assemble evaluation parts")
+        reused = read_parts(args, datasets, panel, binding["s1_source_id"], adapter_id(args.adapter),
+                            score_response, final_answer)
+    if datasets.keys() - reused.keys():
+        engine = VLLM(model, args.adapter, max_model_len=args.max_model_len,
+                      gpu_memory_utilization=args.gpu_memory_utilization, seed=args.seed)
     startup_seconds = perf_counter() - started
     metrics = {}
     args.output_dir.mkdir(parents=True, exist_ok=False)
     with (args.output_dir / "traces.jsonl").open("w", encoding="utf-8", newline="\n") as stream:
         for benchmark, (rows, digest) in datasets.items():
+            if benchmark in reused:
+                cached, metrics[benchmark] = reused[benchmark]
+                for trace in cached:
+                    append_jsonl(stream, trace)
+                continue
             correct = instruction_correct = instruction_total = 0
             start = perf_counter()
             tokens = 0
@@ -127,7 +150,7 @@ def evaluate(args):
                 for row, prompt_ids, output in zip(batch, input_ids, outputs, strict=True):
                     completion, = output.outputs
                     score = score_response(benchmark, row, completion.text, assets)
-                    append_jsonl(stream, {**row, **score, "benchmark": benchmark,
+                    append_jsonl(stream, {**row, **score, **binding, "benchmark": benchmark,
                                          "response": completion.text,
                                          "answer": final_answer(completion.text),
                                          "finish_reason": completion.finish_reason,
@@ -147,7 +170,10 @@ def evaluate(args):
 
     accuracies = [record["accuracy"] for record in metrics.values()]
     summary = {
-        "formal": formal, "step": getattr(args, "step", None),
+        **panel, "formal": formal and panel["panel_role"] != "partial",
+        "traces_sha256": file_sha256(args.output_dir / "traces.jsonl"),
+        "step": getattr(args, "step", None), "batch_size": args.batch_size,
+        "s1_source_id": os.environ["CASCADE_S1_SOURCE_ID"] if formal else None,
         "schema": "cascade-eval-v2.1", "model_id": content_id(model_fingerprint(model)),
         "startup_seconds": startup_seconds,
         "adapter_id": adapter_id(args.adapter),
@@ -183,6 +209,10 @@ def main():
     run = commands.add_parser("run", help="Generate and score completions with a local vLLM model.")
     add_model_args(run)
     run.add_argument("--formal", action="store_true", help="S1 gate and formal downstream panels")
+    run.add_argument("--panel-role", choices=("s1_gate", "cadence", "full", "matched", "partial"),
+                     help="A partial run retains provenance but cannot stand in for a completed panel")
+    run.add_argument("--reuse-panel", type=Path, action="append",
+                     help="Reuse a disjoint, verified S1 gate, two-task cadence or partial directory")
     run.add_argument("--stage1-id", help="Reloaded S1 model_id frozen at merge")
     run.add_argument("--step", type=int, help="0 for S1, downstream update otherwise")
     run.add_argument("--adapter", type=Path,
@@ -199,6 +229,8 @@ def main():
         result = prepare(args.assets_dir, None if args.skip_model else args.model, args.revision,
                          tokenizer_only=args.tokenizer_only)
     else:
+        if args.panel_role and not args.formal:
+            parser.error("--panel-role requires --formal")
         result = evaluate(args)
     print(json.dumps(result, indent=2))
 

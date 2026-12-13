@@ -7,7 +7,6 @@ from hashlib import sha256
 from pathlib import PurePosixPath, PureWindowsPath
 
 from .inputs import document, manifest, records, require, sha, strict_bit, string
-from .metrics import IF_N, MATH_N
 from .design import (
     BALANCED,
     CURRENT,
@@ -19,8 +18,16 @@ from .design import (
     validate_protocol,
 )
 from .systems import diagnostics
-from .formal import check_merge, evidence, check_evidence
-from . import pool
+from .formal import (
+    CORE,
+    FULL,
+    check_merge,
+    evidence,
+    check_evidence,
+    source_join,
+)
+from . import banks, panels as panel_contract, pool
+from .s1 import file_hash
 from .records import (
     read,
     DOMAINS,
@@ -58,7 +65,6 @@ FIELDS = (
     "generation_policy_step",
     "reuse",
 )
-PANELS = {"ifeval": IF_N, "math500": MATH_N}
 
 
 def metrics(path, k=None, config=None, *, e352=False):
@@ -99,6 +105,11 @@ def metrics(path, k=None, config=None, *, e352=False):
                 ok = number(value)
             require(ok, f"step {step}: invalid {name}")
         if config is not None:
+            if "s1_source_id" in config and "s1_source_id" in row:
+                require(
+                    row["s1_source_id"] == config["s1_source_id"],
+                    "training update S1 source ID mismatch",
+                )
             expected = {
                 f: config[f]
                 for f in ("stage", "seed", "k", "beta", "model_id", "repeat")
@@ -183,6 +194,9 @@ def identity(summary, source, adapter, shared, schema):
         shared.setdefault("model_id", source["model_id"]) == source["model_id"],
         "model ID mismatch",
     )
+    if shared.get("formal"):
+        source_join(source, shared["s1_source_id"])
+        source_join(summary, shared["s1_source_id"], required=False)
     if "adapter_id" not in summary:
         raise KeyError("adapter_id")
     digest = summary["adapter_id"]
@@ -196,6 +210,14 @@ def execution_record(directory, config):
     """Join the producer's latest attempt to its append-only history and run."""
     terminal = document(directory / "execution.json")
     events = list(records(directory / "events.jsonl"))
+    if "s1_source_id" in config:
+        require(
+            all(
+                e.get("s1_source_id", config["s1_source_id"]) == config["s1_source_id"]
+                for e in events
+            ),
+            "execution S1 source ID mismatch",
+        )
     if not events:
         raise KeyError("execution events")
     require(
@@ -274,6 +296,8 @@ def execution_record(directory, config):
 def checkpoint_adapter(directory, root, step, config, shared):
     name = f"checkpoint-{step}"
     record = document(directory / name / "checkpoint.json")
+    if shared.get("formal"):
+        source_join(record, shared["s1_source_id"], required=False)
     need(record, "step", "model_id", "adapter_id", "adapter")
     expected = str(root / name)
     require(
@@ -288,7 +312,7 @@ def checkpoint_adapter(directory, root, step, config, shared):
     return expected
 
 
-def evaluation(directory, adapter, shared):
+def evaluation(directory, adapter, shared, *, stage="S1"):
     summary = document(directory / "summary.json")
     identity(summary, summary, adapter, shared, "cascade-eval-v2.1")
     need(
@@ -304,15 +328,27 @@ def evaluation(directory, adapter, shared):
         and summary["max_new_tokens"] == 2048,
         "expected greedy non-thinking 2048-token evaluation",
     )
-    scores = {name: {} for name in PANELS}
-    instruction_wins = instruction_count = 0
+    formal = shared.get("formal")
+    panels = CORE
+    if formal:
+        scope = panel_contract.check_header(
+            summary, summary["metrics"], summary.get("step"), stage
+        )
+        if scope == "full":
+            panels = FULL
+        roster = panel_contract.Roster(panels)
+    scores = {name: {} for name in panels}
+    instruction_wins, instruction_count = defaultdict(int), defaultdict(int)
     for row in records(directory / "traces.jsonl"):
         need(row, "benchmark")
         name = row["benchmark"]
         require(string(name), "invalid benchmark")
-        if name not in PANELS:
-            require(name in ("ifbench", "gsm8k", "mmlu_redux"), "unknown benchmark")
+        if name not in panels:
+            require(not formal and name in FULL, "unknown or undeclared benchmark")
             continue
+        if formal:
+            source_join(row, shared["s1_source_id"])
+            roster.add(name, row)
         need(row, "id", "correct")
         if "response" in row:
             raw = row["response"]
@@ -326,11 +362,12 @@ def evaluation(directory, adapter, shared):
         require(
             string(key) and key not in scores[name], f"{name}: invalid or duplicate ID"
         )
-        if name == "ifeval":
+        if name in ("ifeval", "ifbench"):
             need(row, "key", "instruction_correct")
             require(
-                type(row["key"]) is int and str(row["key"]) == key,
-                "IFEval id/key mismatch",
+                (type(row["key"]) is int or (name == "ifbench" and string(row["key"])))
+                and str(row["key"]) == key,
+                f"{name} id/key mismatch",
             )
             scores[name][key] = strict_bit(row, checks_required=True)
             checks = row["instruction_correct"]
@@ -340,23 +377,24 @@ def evaluation(directory, adapter, shared):
                     and len(row["instruction_ids"]) == len(checks),
                     "instruction count mismatch",
                 )
-            instruction_wins += sum(checks)
-            instruction_count += len(checks)
+            instruction_wins[name] += sum(checks)
+            instruction_count[name] += len(checks)
         else:
-            require(type(row["correct"]) is bool, "invalid math500 decision")
+            require(type(row["correct"]) is bool, f"invalid {name} decision")
             scores[name][key] = int(row["correct"])
-    for name, size in PANELS.items():
+    verified = {}
+    for name, size in panels.items():
         need(summary["metrics"], name)
         metric = summary["metrics"][name]
         need(metric, "dataset_sha256", "correct", "n", "accuracy")
         found = scores[name]
         if len(found) < size:
             raise KeyError(f"{name}: {size - len(found)} prompt records missing")
-        if name == "ifeval" and "instruction_strict_accuracy" in metric:
+        if name in ("ifeval", "ifbench") and "instruction_strict_accuracy" in metric:
             require(
                 equal_number(
                     metric["instruction_strict_accuracy"],
-                    instruction_wins / instruction_count,
+                    instruction_wins[name] / instruction_count[name],
                 ),
                 "strict instruction accuracy mismatch",
             )
@@ -375,8 +413,39 @@ def evaluation(directory, adapter, shared):
             shared.setdefault(name, join) == join,
             f"{name}: dataset, IDs or template changed",
         )
+        if formal:
+            source_join(metric, shared["s1_source_id"], required=False)
+            roster.check(name, metric)
+            if name in ("ifeval", "ifbench"):
+                require(
+                    "instruction_strict_accuracy" in metric,
+                    "missing strict instruction accuracy",
+                )
+            verified[name] = dict(
+                n=len(found),
+                correct=sum(found.values()),
+                dataset_sha256=metric["dataset_sha256"],
+                ids_sha256=pool.digest(sorted(found)),
+            )
+    if formal:
+        require(
+            file_hash(directory / "traces.jsonl") == summary["traces_sha256"],
+            "evaluation traces hash mismatch",
+        )
+        panel = summary.get("panel")
+        source_join(panel, shared["s1_source_id"], required=False)
+        accuracies = [row["correct"] / row["n"] for row in verified.values()]
+        require(
+            equal_number(panel.get("mean_accuracy"), sum(accuracies) / len(accuracies))
+            and equal_number(panel.get("worst_accuracy"), min(accuracies)),
+            "panel aggregate differs from verified benchmarks",
+        )
     return {
-        **({"eval_evidence": evidence(summary)} if shared.get("formal") else {}),
+        **(
+            {"eval_evidence": dict(evidence(summary), benchmarks=verified)}
+            if formal
+            else {}
+        ),
         "math_correct": sum(scores["math500"].values()),
         "if_correct": sum(scores["ifeval"].values()),
         "if_pass": scores["ifeval"],
@@ -415,6 +484,8 @@ def forward_kl(directory, adapter, shared, *, sparse=False):
     )
     need(metrics, *domains)
     for domain in domains:
+        if shared.get("formal") and domain in metrics:
+            source_join(metrics[domain], shared["s1_source_id"], required=False)
         need(
             metrics[domain],
             "forward_kl_nats_sum",
@@ -424,6 +495,21 @@ def forward_kl(directory, adapter, shared, *, sparse=False):
             "forward_kl_nats_per_response",
         )
     counts = validate_domains(metrics, self_score=adapter is None, sparse=sparse)
+    proof = {}
+    if shared.get("formal"):
+        source_join(summary, shared["s1_source_id"])
+        require(
+            summary.get("formal") is True and summary.get("roles") == banks.ROLES,
+            "diagnostic or invalid KL score roles",
+        )
+        proof = evidence(summary, ref)
+        require(
+            summary.get("scope") == ("dual" if "if" in metrics else "i1_savings"),
+            "KL scope differs from scored domains",
+        )
+        proof["domain_proofs"] = banks.score_proofs(
+            directory / "traces.jsonl", ref, metrics, baseline=adapter is None
+        )
     reference, expected = shared.setdefault("reference", (ref, counts))
     require(
         reference == ref
@@ -431,7 +517,7 @@ def forward_kl(directory, adapter, shared, *, sparse=False):
         "KL bank or domain token count changed",
     )
     return {
-        **({"kl_evidence": evidence(summary, ref)} if shared.get("formal") else {}),
+        **({"kl_evidence": proof} if shared.get("formal") else {}),
         "kl_sum": metrics["math"]["forward_kl_nats_sum"],
         "active_tokens": counts[0],
         "forward_kl": {d: metrics[d] for d in domains},
@@ -440,6 +526,8 @@ def forward_kl(directory, adapter, shared, *, sparse=False):
 
 def run_config(path, shared, grid=GRID, plan=None):
     config = document(path)
+    if shared.get("formal"):
+        source_join(config, shared["s1_source_id"])
     need(
         config,
         "stage",
@@ -509,7 +597,7 @@ def run_config(path, shared, grid=GRID, plan=None):
     return key, config
 
 
-def convert(path):
+def convert(path, *, s1_files=None):
     spec = manifest(path, "cascade-e0-1")
     issues, shared, seen, roots, paths = [], {}, set(), set(), set()
     out = {"kind": spec["kind"], "runs": [], "kl_domains": list(DOMAINS)}
@@ -525,7 +613,12 @@ def convert(path):
         grid = schedule(plan)
         out["plan"] = plan
         shared["model_id"] = plan["s1_gate_model_id"]
-        if is_balanced(plan) or "protocol" in spec or "protocol_id" in spec:
+        if (
+            shared["formal"]
+            or is_balanced(plan)
+            or "protocol" in spec
+            or "protocol_id" in spec
+        ):
             require(string(spec.get("protocol")), "expected local protocol JSON")
             protocol = document(path.parent / spec["protocol"])
             validate_protocol(
@@ -539,7 +632,8 @@ def convert(path):
                     require(string(spec["pool_history"]), "expected e352 history path")
                     out["pool_history"] = document(path.parent / spec["pool_history"])
         require(string(spec.get("merge")), "missing path to S1 merge.json")
-        merge = document(path.parent / spec["merge"])
+        merge_path = path.parent / spec["merge"]
+        merge = document(merge_path)
         validate_merge(merge, shared["model_id"])
         out["merge"] = {
             f: merge[f]
@@ -551,11 +645,25 @@ def convert(path):
         }
 
         if shared["formal"]:
-            check_merge(merge)
+            check_merge(
+                merge, s1_files=s1_files, roots=(path.parent, merge_path.parent)
+            )
+            shared["s1_source_id"] = merge["s1_source_id"]
+            source_join(out["stage2_protocol"], shared["s1_source_id"])
+            for extra in (spec, plan):
+                source_join(extra, shared["s1_source_id"], required=False)
             out["merge"].update(
                 {
                     f: merge[f]
-                    for f in ("source_id", "merged_to_reload_max_abs", "repeat_max_abs")
+                    for f in (
+                        "source_id",
+                        "merged_to_reload_max_abs",
+                        "repeat_max_abs",
+                        "diagnostic_only",
+                        "s1_source",
+                        "s1_source_id",
+                        "adapter_sha256",
+                    )
                 }
             )
 
@@ -564,8 +672,10 @@ def convert(path):
         "e352 evidence without frozen math_pool",
     )
 
-    def checkpoint(entry, adapter, label, require_kl):
+    def checkpoint(entry, adapter, label, require_kl, stage="S1"):
         require(isinstance(entry, dict), f"{label}: invalid checkpoint")
+        if shared["formal"]:
+            source_join(entry, shared["s1_source_id"], required=False)
         point = {}
         for field, reader in (("evaluation", evaluation), ("kl", forward_kl)):
             if field == "kl" and not require_kl and field not in entry:
@@ -576,7 +686,7 @@ def convert(path):
             if adapter == "":
                 continue
             try:
-                opts = {}
+                opts = {"stage": stage} if field == "evaluation" else {}
                 if (
                     field == "kl"
                     and require_kl
@@ -607,6 +717,7 @@ def convert(path):
                 and adapter is not None
                 and plan["if_cadence"] == "sparse",
                 require_kl=require_kl,
+                stage=stage,
             )
         return point
 
@@ -622,6 +733,22 @@ def convert(path):
     if "reference" in shared:
         out["kl_reference"] = shared["reference"][0]
         out["cache_id"] = shared["reference"][0]["responses_sha256"]
+        if shared["formal"] and ("reference_dir" in spec or "holdout_files" in spec):
+            require(
+                string(spec.get("reference_dir")), "expected local KL reference_dir"
+            )
+            holdouts = spec.get("holdout_files")
+            if "holdout_files" in spec:
+                require(
+                    isinstance(holdouts, dict)
+                    and holdouts.keys() == banks.HOLDOUTS.keys()
+                    and all(string(v) for v in holdouts.values()),
+                    "invalid KL holdout_files",
+                )
+                holdouts = {k: path.parent / v for k, v in holdouts.items()}
+            banks.verify_archive(
+                path.parent / spec["reference_dir"], out["kl_reference"], holdouts
+            )
     runs = spec.get("runs", [])
     require(isinstance(runs, list), "expected runs array")
     if not runs:
@@ -660,6 +787,9 @@ def convert(path):
             f: config[f] for f in ("stage", "k", "seed", "beta", "data_sha256", "batch")
         }
         arm.update(updates=[], evals=[])
+        if shared["formal"]:
+            source_join(raw, shared["s1_source_id"], required=False)
+            arm["s1_source_id"] = config["s1_source_id"]
         if amended:
             arm.update(
                 math_pool=config["math_pool"],
@@ -671,7 +801,7 @@ def convert(path):
                     reference_model_id=config["reference_model_id"],
                     repeat=config["repeat"],
                 )
-            if is_balanced(plan) or "protocol_id" in config:
+            if shared["formal"] or is_balanced(plan) or "protocol_id" in config:
                 require(
                     "protocol_id" in out
                     and config.get("protocol_id") == out["protocol_id"],
@@ -757,7 +887,9 @@ def convert(path):
             except (KeyError, FileNotFoundError) as exc:
                 issues.append(f"{name} step {step}: missing checkpoint evidence {exc}")
                 continue
-            point = checkpoint(entry, adapter, f"{name} step {step}", stage == "I1")
+            point = checkpoint(
+                entry, adapter, f"{name} step {step}", stage == "I1", stage
+            )
             arm["evals"].append({"step": step, **point})
         missing = sorted(set(STEPS[1:]) - steps)
         if missing and arm.get("status") == "complete":
@@ -776,7 +908,5 @@ def convert(path):
             else LEGACY
         )
         if plan:
-            read(
-                out
-            )  # Check actual sparse brackets and the normalized joins before export.
+            read(out, s1_files=s1_files)  # Check sparse brackets and normalized joins.
     return out

@@ -31,8 +31,11 @@ from cascade.train_ops import Sample, pack_tokens, token_logps, token_objective
 def test_external_launcher_explicit_engine_seed(monkeypatch, seed):
     engine_args = {}
     sleeps = []
+    pins = []
+    monkeypatch.setattr("cascade.v0_cleanup.pin_callbacks", lambda: pins.append(True))
 
     def capture(**kwargs):
+        assert pins == [True]
         engine_args.update(kwargs)
         return SimpleNamespace(sleep=lambda level: sleeps.append(level))
 

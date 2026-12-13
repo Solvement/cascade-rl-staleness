@@ -43,7 +43,10 @@
   "allOf":[
     {
       "if":{"properties":{"kind":{"const":"EXPERIMENT"}}},
-      "then":{"properties":{"stage2_protocol":{"properties":{"kind":{"const":"EXPERIMENT"}}}}},
+      "then":{"properties":{
+        "schema":{"not":{"const":"cascade-v2.1-1"}},
+        "stage2_protocol":{"properties":{"kind":{"const":"EXPERIMENT"}}}
+      }},
       "else":{"properties":{"stage2_protocol":{"properties":{"kind":{"const":"SYNTHETIC"}}}}}
     },
     {
@@ -111,14 +114,30 @@
     },
     {
       "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1","cascade-balanced-e352-1"]},"kind":{"const":"EXPERIMENT"}}},
-      "then":{"properties":{
-        "merge":{"required":["source_id","merged_to_reload_max_abs","repeat_max_abs"]},
-        "kl_reference":{"required":["formal","token_sha256","sources_sha256"],"properties":{
+      "then":{"required":["protocol_id","stage2_protocol"],"properties":{
+        "stage2_protocol":{"required":["s1_source_id"],"properties":{"s1_source_id":{"$ref":"#/$defs/hash"}}},
+        "merge":{
+          "required":["source_id","merged_to_reload_max_abs","repeat_max_abs","adapter_sha256","diagnostic_only","s1_source","s1_source_id"],
+          "properties":{
+            "diagnostic_only":{"const":false},"adapter_sha256":{"$ref":"#/$defs/hash"},
+            "source_id":{"$ref":"#/$defs/s1Base"},"s1_source_id":{"$ref":"#/$defs/hash"},
+            "s1_source":{"$ref":"#/$defs/s1Source"}
+          }
+        },
+        "kl_reference":{"required":["formal","token_sha256","sources_sha256","s1_source_id","seed","domain_banks"],"properties":{
+          "seed":{"type":"integer"},
+          "domain_banks":{"type":"object","required":["math","if"],"additionalProperties":false,"properties":{
+            "math":{"$ref":"#/$defs/domainBank","properties":{"domain":{"const":"math"}}},
+            "if":{"$ref":"#/$defs/domainBank","properties":{"domain":{"const":"if"}}}
+          }},
+          "s1_source_id":{"$ref":"#/$defs/hash"},
           "formal":{"const":true},"token_sha256":{"$ref":"#/$defs/hash"},
           "sources_sha256":{"$ref":"#/$defs/sources"}
         }},
         "s1":{"$ref":"#/$defs/formalPoint"},
-        "runs":{"items":{"required":["training_audit","execution"],"properties":{"evals":{"items":{"$ref":"#/$defs/formalPoint"}}}}}
+        "runs":{"items":{"required":["training_audit","execution","s1_source_id","protocol_id"],"properties":{
+          "s1_source_id":{"$ref":"#/$defs/hash"},"evals":{"items":{"$ref":"#/$defs/formalPoint"}}
+        }}}
       }}
     },
     {
@@ -169,6 +188,30 @@
     }
   },
   "$defs": {
+    "s1Base":{"const":"8922df67227a992c8624e60442f0b455a7a7e5804de384861f931e0d77025b85"},
+    "s1Exit":{
+      "type":"object","required":["job_id","state","exit_code"],"additionalProperties":false,
+      "properties":{"job_id":{"type":"string"},"state":{"const":"COMPLETED"},"exit_code":{"const":"0:0"}}
+    },
+    "s1Job":{"type":"string","pattern":"^[1-9][0-9]+$","not":{"const":"76343"}},
+    "s1Source":{
+      "type":"object",
+      "required":["schema","run_name","job_id","step","base_id","model_id","adapter_id","checkpoint_sha256",
+                  "run_sha256","execution_sha256","sacct_sha256","log_sha256","job","batch"],
+      "properties":{
+        "schema":{"const":"cascade-s1-source-v1"},"kind":{"const":"EXPERIMENT"},"diagnostic_only":{"const":false},
+        "run_name":{"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_.-]*$"},
+        "job_id":{"$ref":"#/$defs/s1Job"},"step":{"const":96},"base_id":{"$ref":"#/$defs/s1Base"},
+        "model_id":{"$ref":"#/$defs/hash"},"adapter_id":{"$ref":"#/$defs/hash"},
+        "checkpoint_sha256":{"$ref":"#/$defs/hash"},"run_sha256":{"$ref":"#/$defs/hash"},
+        "execution_sha256":{"$ref":"#/$defs/hash"},"sacct_sha256":{"$ref":"#/$defs/hash"},
+        "log_sha256":{"$ref":"#/$defs/hash"},
+        "job":{"$ref":"#/$defs/s1Exit","properties":{"job_id":{"$ref":"#/$defs/s1Job"}}},
+        "batch":{"$ref":"#/$defs/s1Exit","properties":{
+          "job_id":{"pattern":"^[1-9][0-9]+\\.batch$","not":{"const":"76343.batch"}}
+        }}
+      }
+    },
     "poolHash":{"const":"e607fd8dd450dd38d1a40609bee8603bc455e9e61010f616e2cc8bd92e906351"},
     "mathPool":{
       "type":"object","additionalProperties":false,
@@ -236,17 +279,66 @@
       }
     },
     "sources":{"type":"object","required":["math","if"],"maxProperties":2,"additionalProperties":{"$ref":"#/$defs/hash"}},
+    "domainBank":{
+      "type":"object","additionalProperties":false,
+      "required":["model_id","s1_source_id","holdout_sha256","rows_sha256","token_sha256","responses","domain","bank_id"],
+      "properties":{"model_id":{"$ref":"#/$defs/hash"},"s1_source_id":{"$ref":"#/$defs/hash"},
+        "holdout_sha256":{"$ref":"#/$defs/hash"},"rows_sha256":{"$ref":"#/$defs/hash"},"token_sha256":{"$ref":"#/$defs/hash"},
+        "responses":{"const":1024},"domain":{"enum":["math","if"]},"bank_id":{"$ref":"#/$defs/hash"}}
+    },
+    "domainMetric":{
+      "type":"object","required":["s1_source_id","bank_id","domain"],
+      "properties":{"s1_source_id":{"$ref":"#/$defs/hash"},"bank_id":{"$ref":"#/$defs/hash"}}
+    },
+    "domainProof":{
+      "type":"object","additionalProperties":false,"required":["rows_sha256","token_sha256","metric_sha256"],
+      "properties":{"rows_sha256":{"$ref":"#/$defs/hash"},"token_sha256":{"$ref":"#/$defs/hash"},"metric_sha256":{"$ref":"#/$defs/hash"}}
+    },
     "evidence":{
-      "type":"object","required":["step","formal","adapter_id","model_id"],
-      "properties":{"formal":{"const":true},"step":{"type":"integer","minimum":0,"maximum":144,"multipleOf":16},"model_id":{"$ref":"#/$defs/hash"}}
+      "type":"object","required":["step","formal","adapter_id","model_id","s1_source_id"],
+      "properties":{"formal":{"const":true},"step":{"type":"integer","minimum":0,"maximum":144,"multipleOf":16},"model_id":{"$ref":"#/$defs/hash"},"s1_source_id":{"$ref":"#/$defs/hash"}}
+    },
+    "benchmark":{
+      "type":"object","required":["n","correct","ids_sha256","dataset_sha256"],
+      "properties":{"n":{"type":"integer"},"correct":{"type":"integer","minimum":0},
+                    "ids_sha256":{"$ref":"#/$defs/hash"},"dataset_sha256":{"$ref":"#/$defs/hash"}}
+    },
+    "panelEvidence":{
+      "$ref":"#/$defs/evidence","required":["panel_scope","panel_role","panel_complete","stage","panel_contract_id","traces_sha256","benchmark_sources","benchmarks","seed","batch_size","max_model_len","max_new_tokens","chat_template","enable_thinking","temperature"],
+      "properties":{
+        "stage":{"enum":["S1","I1","I2","R"]},"panel_contract_id":{"$ref":"#/$defs/hash"},"traces_sha256":{"$ref":"#/$defs/hash"},
+        "seed":{"const":42},"batch_size":{"const":64},"max_model_len":{"const":4096},"max_new_tokens":{"const":2048},
+        "chat_template":{"const":null},"enable_thinking":{"const":false},"temperature":{"const":0},
+        "benchmark_sources":{"type":"object","required":["math500","ifeval"]},
+        "panel_scope":{"enum":["core","full"]},
+        "benchmarks":{
+          "type":"object","required":["ifeval","math500"],"additionalProperties":false,
+          "properties":{
+            "ifeval":{"$ref":"#/$defs/benchmark","properties":{"n":{"const":541},"correct":{"maximum":541}}},
+            "math500":{"$ref":"#/$defs/benchmark","properties":{"n":{"const":500},"correct":{"maximum":500}}},
+            "ifbench":{"$ref":"#/$defs/benchmark","properties":{"n":{"const":300},"correct":{"maximum":300}}},
+            "gsm8k":{"$ref":"#/$defs/benchmark","properties":{"n":{"const":1319},"correct":{"maximum":1319}}},
+            "mmlu_redux":{"$ref":"#/$defs/benchmark","properties":{"n":{"const":300},"correct":{"maximum":300}}}
+          }
+        }
+      },
+      "if":{"properties":{"panel_scope":{"const":"full"}}},
+      "then":{"properties":{"panel_complete":{"const":true},"panel_role":{"enum":["full","matched"]},"benchmarks":{"minProperties":5}}},
+      "else":{"properties":{"panel_complete":{"const":false},"panel_role":{"const":"cadence"},"benchmarks":{"maxProperties":2},"step":{"minimum":16,"maximum":128}}}
     },
     "formalPoint":{
       "required":["eval_evidence"],"dependentRequired":{"forward_kl":["kl_evidence"]},
       "properties":{
-        "eval_evidence":{"$ref":"#/$defs/evidence"},
+        "eval_evidence":{"$ref":"#/$defs/panelEvidence"},
+        "forward_kl":{"properties":{
+          "math":{"$ref":"#/$defs/domainMetric","properties":{"domain":{"const":"math"}}},
+          "if":{"$ref":"#/$defs/domainMetric","properties":{"domain":{"const":"if"}}}
+        }},
         "kl_evidence":{
-          "$ref":"#/$defs/evidence","required":["scope","token_sha256","sources_sha256","responses_sha256"],
+          "$ref":"#/$defs/evidence","required":["scope","token_sha256","sources_sha256","responses_sha256","domain_proofs"],
           "properties":{
+            "domain_proofs":{"type":"object","required":["math"],"additionalProperties":false,
+              "properties":{"math":{"$ref":"#/$defs/domainProof"},"if":{"$ref":"#/$defs/domainProof"}}},
             "scope":{"enum":["dual","i1_savings"]},"token_sha256":{"$ref":"#/$defs/hash"},
             "sources_sha256":{"$ref":"#/$defs/sources"},"responses_sha256":{"$ref":"#/$defs/hash"}
           }

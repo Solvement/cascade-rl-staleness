@@ -12,9 +12,26 @@ from matplotlib.ticker import MaxNLocator
 
 from .inputs import document, require
 from .prediction import KS, SEEDS, BALANCED_SEEDS
-from .design import GRID, schedule, BALANCED_REPORT, is_balanced, core_keys
-from .records import END, STEPS, run_id
-from .report import analyze
+from .design import (
+    GRID,
+    schedule,
+    BALANCED_REPORT,
+    is_balanced,
+    core_keys,
+    validate_merge,
+    validate_protocol,
+)
+from .formal import (
+    check_evidence,
+    check_merge,
+    check_reference,
+    source_join,
+    require_matched_panels,
+)
+from .s1 import add_source_args, source_files
+from .records import END, STEPS, run_id, checkpoint, validate_bank
+from .report import analyze, match as rematch
+from .metrics import transitions
 from .synthetic import fixture
 
 INK = "#142C3B"
@@ -56,13 +73,44 @@ def example(incomplete=False, *, current=False, balanced=False):
     return analyze(data)
 
 
-def display_data(report):
+def display_data(report, *, s1_files=None):
     require(
         report.get("schema")
         in ("cascade-report-v2.1-1", "cascade-report-v2.2-1", BALANCED_REPORT)
         and report.get("kind") in ("EXPERIMENT", "SYNTHETIC"),
         "expected labeled analysis report",
     )
+    if report["kind"] == "EXPERIMENT":
+        check_merge(report.get("merge"), s1_files=s1_files)
+        source_join(report, report["merge"]["s1_source_id"])
+        source_join(report.get("plan"), report["s1_source_id"], required=False)
+        source_join(report.get("stage2_protocol"), report["s1_source_id"])
+        validate_protocol(
+            report["plan"],
+            report["stage2_protocol"],
+            report.get("protocol_id"),
+            kind="EXPERIMENT",
+        )
+        validate_merge(report["merge"], report.get("s1_id"))
+        ref = report.get("kl_reference")
+        require(isinstance(ref, dict), "missing formal S1 reference")
+        validate_bank(ref)
+        check_reference(ref, source_id=report["merge"]["s1_source_id"])
+        check_evidence(report["s1"], 0, ref, allow_savings=False, require_kl=True)
+        errors = []
+        initial = checkpoint(report["s1"], 0, None, errors, True, True)
+        require(not errors, "invalid report S1 observations")
+        require(
+            report["schema"] != "cascade-report-v2.1-1"
+            and report["plan"]["s1_gate_model_id"] == report["s1_id"]
+            and report["s1"]["model_id"] == report["s1_id"] == ref["model_id"]
+            and report.get("cache_id") == ref.get("responses_sha256")
+            and (
+                "pool_audit" not in report
+                or report["pool_audit"]["kind"] in ("OBSERVED", "EXPERIMENT")
+            ),
+            "invalid formal S1 report identity",
+        )
     runs = {r["id"]: r for r in report["runs"]}
     require(len(runs) == len(report["runs"]), "duplicate report run")
     match = report["I1"]["matched"]
@@ -76,6 +124,83 @@ def display_data(report):
     require(
         set(runs) == {run_id(*key) for key in grid}, "report differs from declared plan"
     )
+    if report["kind"] == "EXPERIMENT":
+        for key in grid:
+            run = runs[run_id(*key)]
+            if run.get("present") is False:
+                require(
+                    run.get("complete") is False
+                    and run.get("points") == []
+                    and not run.get("raw_evals")
+                    and "s1_source_id" not in run,
+                    "missing report run carries observations",
+                )
+                continue
+            source_join(run, report["s1_source_id"])
+            require(
+                run.get("present") is True
+                and run.get("model_id") == report["s1_id"]
+                and run.get("protocol_id") == report["protocol_id"]
+                and isinstance(run.get("raw_evals"), list),
+                "invalid report run evidence",
+            )
+            evaluations = {}
+            for point in run["raw_evals"]:
+                require(isinstance(point, dict), "invalid report checkpoint")
+                step = point.get("step")
+                require(
+                    type(step) is int and step in STEPS[1:],
+                    "invalid report checkpoint step",
+                )
+                check_evidence(
+                    point,
+                    step,
+                    ref,
+                    baseline=report["s1"],
+                    stage=key[0],
+                    allow_savings=key[0] == "I1"
+                    and report["plan"]["if_cadence"] == "sparse",
+                    require_kl=key[0] == "I1",
+                )
+                require(
+                    step not in evaluations or evaluations[step] == point,
+                    "conflicting report checkpoints",
+                )
+                evaluations[step] = point
+            expected_points = [initial[0]]
+            for step in sorted(evaluations):
+                computed, scores = checkpoint(
+                    evaluations[step],
+                    step,
+                    initial,
+                    errors,
+                    key[0] == "I1",
+                    True,
+                    key[0] == "I1" and report["plan"]["if_cadence"] == "sparse",
+                )
+                computed["transitions_from_s1"] = transitions(initial[1], scores)
+                expected_points.append(computed)
+            require(
+                not errors and run["points"] == expected_points,
+                "report points differ from verified scores",
+            )
+            require(
+                set(evaluations) == {p["step"] for p in run["points"] if p["step"]}
+                and (not run["complete"] or set(evaluations) == set(STEPS[1:])),
+                "missing report checkpoint evidence",
+            )
+            if run["complete"] and key[0] != "R":
+                require_matched_panels(
+                    run["points"], evaluations, report["plan"]["gain_levels_pp"]
+                )
+        require(
+            match
+            == rematch(
+                [runs[run_id(*key)] for key in grid if key[0] == "I1"],
+                report["plan"]["gain_levels_pp"],
+            ),
+            "report matching differs from verified scores",
+        )
     balanced = report["schema"] == BALANCED_REPORT
     require(
         balanced == is_balanced(report.get("plan")),
@@ -141,8 +266,8 @@ def display_data(report):
     return matched, cells
 
 
-def figure(report):
-    matched, cells = display_data(report)
+def figure(report, *, s1_files=None):
+    matched, cells = display_data(report, s1_files=s1_files)
     synthetic = report["kind"] == "SYNTHETIC"
     seeds = sorted({s for s, k in cells})
     balanced = report["schema"] == BALANCED_REPORT
@@ -421,6 +546,7 @@ def figure(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    add_source_args(parser)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(
         "--demo", choices=["complete", "incomplete", "balanced", "balanced-incomplete"]
@@ -440,7 +566,7 @@ def main():
         )
         require(args.output.suffix.lower() == ".png", "expected a PNG path")
         with mpl.rc_context({"font.family": "DejaVu Sans", "axes.unicode_minus": True}):
-            fig = figure(report)
+            fig = figure(report, s1_files=source_files(args, args.report))
             with args.output.open("xb") as stream:
                 fig.savefig(
                     stream,

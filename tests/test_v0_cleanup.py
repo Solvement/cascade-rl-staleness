@@ -8,6 +8,32 @@ from cascade.v0_cleanup import _close
 from hpc.resume_probe import state_hash
 
 
+def test_borrowed_callback_lifetime(monkeypatch):
+    import gc
+    import sys
+    from cascade.v0_cleanup import pin_callbacks
+    class Singleton:
+        def python_malloc_callback(self, n):
+            return n
+
+        def python_free_callback(self, n):
+            return n
+
+    allocator = Singleton()
+    shim = SimpleNamespace(CuMemAllocator=SimpleNamespace(get_instance=lambda: allocator))
+    monkeypatch.setitem(sys.modules, "vllm.device_allocator.cumem", shim)
+    def borrowed():
+        return weakref.ref(allocator.python_malloc_callback), weakref.ref(allocator.python_free_callback)
+    stale = borrowed()
+    gc.collect()
+    assert all(ref() is None for ref in stale)
+    pin_callbacks()
+    first = borrowed()
+    pin_callbacks()
+    gc.collect()
+    assert all(a() is b() and a()(11) == 11 for a, b in zip(first, borrowed(), strict=True))
+
+
 def test_release_pool_before_allocator(monkeypatch):
     events = []
     monkeypatch.setattr(torch.cuda, "synchronize", lambda: None)
@@ -47,12 +73,16 @@ def test_v0_global_and_worker_references_are_released():
     cache = {"own": rope, "unrelated": torch.nn.Identity()}
     runner = SimpleNamespace(model=torch.nn.Sequential(rope), graph_runners=[{}])
     layer = SimpleNamespace(kv_cache=[1])
+    shared = [torch.empty(2)]
+    kv_alias = layer.kv_cache
+    engine = SimpleNamespace(gpu_cache=shared)
     context = {"attention": layer}
-    worker = SimpleNamespace(model_runner=runner, gpu_cache=[1], cache_engine=[1],
+    worker = SimpleNamespace(model_runner=runner, gpu_cache=[shared], cache_engine=[engine],
                              compilation_config=SimpleNamespace(static_forward_context=context))
     _release_worker(SimpleNamespace(driver_worker=SimpleNamespace(worker=worker)), cache)
     assert list(cache) == ["unrelated"] and runner.model is None
     assert not layer.kv_cache and not context and not worker.gpu_cache and not worker.cache_engine
+    assert not shared and not kv_alias and not list(rope.parameters())
 
 
 def test_primary_and_secondary_failure_are_both_visible(monkeypatch):

@@ -5,6 +5,10 @@ dst=runs/twins
 base=$(bash hpc/qwen.sh)
 mkdir "$dst"
 echo "Diagnostic only. 96-step schedule, terminate at 16." > "$dst/DIAGNOSTIC"
+# Validate teardown in a fresh process in this same allocation. No samples,
+# gradients, or writes to any arm. Never spend 16 updates on a known bad exit.
+torchrun --standalone --nproc_per_node=1 -m hpc.v0_lifetime "$base"
+echo "$(date -u +%FT%TZ) lifecycle rc=0"
 run() {
     local name=$1
     shift

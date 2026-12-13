@@ -1,0 +1,80 @@
+{
+  "active_groups": 191,
+  "checkpoints": {
+    "8": {
+      "adapter_id": "9df5909c9a0a0ec5cf3b9237a885a9dcc1e3b8a7792db05b135b01b2a7468ff7",
+      "manifest": "41c6c1073d79a0c8644b17b579948d64ffd4fbdfce174a8b9edfddd8e16309c5",
+      "weights": "d8fafbe2452c0bad3300a09f8c4046af4047d73b71259bef8db288817edab0d8"
+    },
+    "16": {
+      "adapter_id": "f82e4b7031a12789b7f9328c5ba930c7763308adc4d0d50677a027dc06ef59de",
+      "manifest": "99b5c236a5d69e1971b69210ac7c3316dffe663e6f916b4bf19b2ba8435fe948",
+      "weights": "b2634eb6dd03a2f9fd22e28444ed1b3e2f56047e0b0e1ad0c11aa619a8e2c83c"
+    },
+    "24": {
+      "adapter_id": "91a1ae742e3e7ababd02b114d7d9385581ded81781ed0f034ef59af2f46826a8",
+      "manifest": "07b85fe6d97e6d742266857a3274448957398df805ef2ac531420cd169245c18",
+      "weights": "486dd08455f9ed9cae3d1aa7d1212a33c43dd92db50dcacdf5d5b276139b5322"
+    },
+    "32": {
+      "adapter_id": "0327ae7273d2398e6a38aa1a589c824b82d1874b7b650f1eb6de8d2dcb6ac0dc",
+      "manifest": "43ed06a999be859e8d9698496613d5ae1786c90fa2d644fecdc3e19069d926cd",
+      "weights": "239401f0bd80ce0b372046c7949b523f1a0fff86ca78046a818ad8c6ad498fdb"
+    },
+    "40": {
+      "adapter_id": "05724dd286f2f11918f4da5e5632d4ae4171c7db5dffeba8219ece3e31438c85",
+      "manifest": "364003dfb5330b6c7b7be4c47c8b48d0d20b9d47667b8c0b1ab7fe898104dea6",
+      "weights": "0257cd37bf79f723a55844d9806c986976b875f5fc522a230b208c3a0f174dab"
+    },
+    "48": {
+      "adapter_id": "67bbeace08936b76bb48325222c8847045ff129fc976a04cf3be716559d111cf",
+      "manifest": "cbcff8cb8b2701ca78ff9309d422056beb8a003ed38315d6c6d3fadd11b51e5f",
+      "weights": "618c141079eb4b6a1ed2482b0112be9e0caf7d004895b137f77af64c8e129b31"
+    },
+    "56": {
+      "adapter_id": "c72346fef64c88a3c772e82f1e3e503c09eb0faaa1bf487c8195f7b59e1930c3",
+      "manifest": "2ec35203ee80baa8b88db5a0cf374adf0cd250652967b3cb5ce6da0f777f57ac",
+      "weights": "747580180c65ca397f4b644c89466dead47b4a1ba92596445a09f430377c388a"
+    },
+    "64": {
+      "adapter_id": "47db572f14edbb2fdd7459f9142b103685faa0d11d3223ae4f9d6aa76caefc23",
+      "manifest": "37b0ea982771340e5570c7de1ca61bf5bd3988abe03fc0fa7cd9123afdf86697",
+      "weights": "2c869cdb1effaae0b6ec0b01ad8af317895825f4aaf02c19cb7f80f3d4433663"
+    },
+    "72": {
+      "adapter_id": "56075a0d40d25b5a9855c3bc1629b2f6ee0c0f1583f09e2f0a9a6484e4366128",
+      "manifest": "700b1695cbb333152f21f7b32ff9864b3d13d42cc71ca43d98049e66946962bb",
+      "weights": "9e8ec06022a69682d220776f5bea343b76670dae3fed0ed8cc25b0646657befa"
+    },
+    "80": {
+      "adapter_id": "84f513116ad87439235d3e7496c23d47ddc2600b2cf3823cf0b5ca799fec92ae",
+      "manifest": "102ee874ffb1b8a268f152d027cd2460b7e91bc15d6f86c9611e52c02c7e5981",
+      "weights": "799239a6e72f0b3c0e492ca4c37eb536ddfecb62711ec08491cc607c58872cad"
+    },
+    "88": {
+      "adapter_id": "032d4ac11bf6484020c40ce19ecb093528afb5a95526bdd12a3f527fbea18178",
+      "manifest": "e3bba3d55a171c762f7288ff2088305eaf04bc28788b57eb0d16cf62b2ac5901",
+      "weights": "cbc9b7aa645bf6992424778f2724fb067bd05dee4a4c3347427824742562972c"
+    },
+    "96": {
+      "adapter_id": "839fb9b282f7b3a761d9b94830ff55fefa00c2083aebff2bb221c111c2e9dea4",
+      "manifest": "53858a0229af03562d86ad21dca6fec76b66d439efe48293695ae1cc3417662e",
+      "weights": "381724193538c8dd65d096998b8f652f297c6c2a64c80fdb735e89e66c33eb32"
+    }
+  },
+  "hashes": {
+    "76343.gpu.csv": "ac3ab93fcbd684b07733e55e238345d36c4f000a129f5379bb599dbee8a29d78",
+    "76343.out": "56514ef45984010e3926652b4b9677e300bd65bc73932488ad594708141beb3e",
+    "execution.json": "e68a101b87c5d78c4cb439b1725eb32c50b588527e07d2e75c53a57a014ad482",
+    "metrics.jsonl": "5e61220680bf42174753adf526207aa476673c18744ca892b595d84ebd65decd",
+    "reward_samples.jsonl": "30acba866614bead142cd909f7c23f1e65759970596764b7a8edc52ab31d253e",
+    "run.json": "800ad5b82c2410fb416b15967e28dcc27fd6b46ac59bc3b6a8322e790a3ecf0b"
+  },
+  "model_id": "8922df67227a992c8624e60442f0b455a7a7e5804de384861f931e0d77025b85",
+  "prompts": 768,
+  "purpose": "FAILED_DIAGNOSTIC_ONLY",
+  "responses": 6144,
+  "reward_sum": 3440.0,
+  "source_job": 76343,
+  "steps": 96
+}

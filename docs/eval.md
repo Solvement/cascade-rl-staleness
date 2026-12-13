@@ -15,14 +15,30 @@ On the Linux GPU host, use the pinned environment from `requirements-eval.txt`. 
 
 ```sh
 python -m pip install -r requirements-eval.txt
-# PI1_ID is the model_id recorded at the signed-off S1 merge.
-python -m cascade.evaluate run --formal --stage1-id "$PI1_ID" --step 0 --model runs/stage1/merged --output-dir runs/eval/stage1
+# After source and recovery approval, check the single-task S1 gate first.
+python -m cascade.evaluate run --formal --stage1-id "$PI1_ID" --step 0 --model runs/stage1/merged \
+  --panel-role s1_gate --benchmarks ifeval --output-dir runs/eval/gate
+# Only after passing the gate, reuse its verified responses in the complete step-zero panel.
+python -m cascade.evaluate run --formal --stage1-id "$PI1_ID" --step 0 --model runs/stage1/merged \
+  --reuse-panel runs/eval/gate --output-dir runs/eval/stage1
 python -m cascade.evaluate run --formal --stage1-id "$PI1_ID" --step 16 --model runs/stage1/merged \
   --adapter runs/stage2/checkpoint-16 --benchmarks math500 ifeval \
   --baseline-summary runs/eval/stage1/summary.json --output-dir runs/eval/stage2-step16
 ```
 
-Pass the initial Qwen snapshot to measure pre-S1 accuracy, the standalone merged S1 model to evaluate S1, and the same merged S1 model with a fresh stage-2 adapter to evaluate stage 2. The example evaluates the two benchmarks required at step zero and every 16 updates under the v2.1 cadence. Omit `--benchmarks` for the full panel at the planned checkpoints. Use new output directories. Use `--limit 5 --max-new-tokens 128` for a short GPU smoke test. For models whose templates need different thinking controls, provide a local non-thinking Jinja template through `--chat-template`.
+The original Qwen snapshot is a separate pre-S1 baseline. For subsequent formal measurements provide `CASCADE_S1_SOURCE_ID_FILE`, `CASCADE_S1_SOURCE_ID` and `CASCADE_S1_RUN` as described in [the production record](g0/production.md). PI1_ID is the reloaded content ID. The source ID binds the specific execution behind those weights. Preserve the entire attempt history before measuring the first valid replacement. Stop at fewer than 400/541 strict passes.
+
+PLAN 6cb8c87 defines the following scopes. The 8B comparison in the launch contract has its own producer and decoding settings.
+
+| Scope in summary.json | Required tasks | Use |
+| --- | --- | --- |
+| s1_gate | IFEval | Explicit single-task gate at step zero only. Cannot serve as an analysis baseline. |
+| core | IFEval and MATH-500 | Interior 16-update grid points. |
+| full | All five | Step zero, endpoints (48 for P1, 144 for I1/I2/R) and both brackets of gain crossings. Use `--panel-role matched` for a matched point. |
+| partial | A proper subset | Use `--formal --panel-role partial` for disjoint batches of whole benchmarks. The output carries provenance and `formal=false`. |
+| diagnostic | Any | Omit `--formal` for smoke tests, limits and alternative templates. |
+
+Only a full panel has `panel_complete=true`. To complete a core or staged evaluation, use a fresh directory with the same model, step and adapter and repeat `--reuse-panel DIR` once per saved subset. The assembler rejects overlap and mixed inputs, checks trace hashes and replays scoring against the pinned roster. Only missing tasks incur inference. Keep the original shard timings separately. Read secondary results only after decisions are locked. `cascade/formal_panel.json` pins the five revisions, byte hashes, counts, official checker files, native template, greedy decoding seed 42, batch 64, 4096 context and 2048 generation cap. The step-zero comparison and all descendants must use the same inputs.
 
 ## Accuracy protocol
 
@@ -53,7 +69,11 @@ python -m cascade.kl score --formal --stage1-id "$PI1_ID" --reference-dir runs/k
 
 The v3 bank contains 256 fixed unique prompts per domain and four samples per prompt at T=1, top_p=1, top_k=-1. It pins both holdout file hashes, all token IDs, row identity and per-prompt request seeds. Preserve the two source files at their recorded paths. Formal scoring checks all 2,048 responses and the checkpoint join even if only one domain will be scored. A legacy or truncated bank can only be diagnostic.
 
-Score math (primary) and IF (secondary) every 16 steps. For I1 only, if incremental IF cost exceeds 8 A100 hours or threatens December 18, a registered `--if-savings decision.json` permits explicit `--domains math` at nonessential steps. Record stage I1, stage1_id, extra_if_hours or deadline_risk, and matched_steps covering both brackets of all gain crossings. Step 0, 48, 96, 144 and all matched_steps always require both. Keep every grid checkpoint for exact backfill after gains become known. Log the decision hash and distinguish i1_savings from dual. Keep diagnostics separate.
+Score math (primary) and IF (secondary) every 16 steps. Under v2.3 only a documented December 18 deadline risk permits an I1 `--if-savings decision.json` with explicit `--domains math` at nonessential steps. Record stage I1, stage1_id, deadline_risk set to true and matched_steps covering both brackets of all gain crossings. Step 0, 48, 96, 144 and all matched_steps always require both. Keep every grid checkpoint for exact backfill. Log the decision hash and distinguish i1_savings from dual.
+
+The same independently rechecked `s1_source_id` appears at the top level of eval summary, KL reference and score summary, the math run and the real protocol. It participates in the protocol ID. Historical synthetic records retain their original hash and cannot train. For each domain, `reference.json.domain_banks[domain]` binds domain, model_id, s1_source_id, holdout_sha256, responses, rows_sha256 and token_sha256. Filter the original ordered JSONL by domain and hash the full JSON list for rows_sha256. For token_sha256 project each selected row to [domain, source_row, sample, prompt_token_ids, response_token_ids] first. Compute bank_id from the binding before adding bank_id itself. These digests use SHA-256 of Python JSON with sorted keys, default ASCII escaping and separators comma and colon. The raw shared JSONL keeps its own byte digest. Each scored domain reports its own bank_id, domain and source. Check both bindings before any scoring, including savings mode.
+
+For the optional CPU cross-check, set `CASCADE_ANALYSIS_ROOT` to the parent of a local extraction of `00ca452:analysis` and `CASCADE_ANALYSIS_PYTHON` to a Python with its dependencies. Set `CASCADE_KL_TEST_HOLDOUTS` to the pinned data directory and `CASCADE_EVAL_TEST_ASSETS` to the prepared assets. Run `tests/test_eval_contract.py`, `tests/test_kl_formal.py` and `tests/test_protocol.py`. The consumer checks generated synthetic scores against real rosters and the producer independently verifies each domain binding. No model runs or real scores are involved.
 
 Each phase reports seconds, active tokens, PyTorch peak allocated and reserved bytes, and used device memory at phase end. Shared loading is separate. Use external device sampling for non-PyTorch peaks. The bank has up to 2,097,152 generated tokens per domain. Estimate incremental I1 IF seconds as measured IF build time plus IF seconds per score times the scored checkpoints, counting shared step zero only once. For 16 runs there are 144 downstream panels plus one reference. At 14 runs there are 126 plus one. No IF cost was measured in the IF8 training allocation.
 

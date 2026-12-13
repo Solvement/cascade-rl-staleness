@@ -3,6 +3,7 @@
 No scheduler, optimizer, model download or sweep entry points live here.
 """
 import json
+import os
 import re
 from time import time_ns
 from decimal import Decimal, ROUND_FLOOR
@@ -68,7 +69,7 @@ def check_balanced(p):
 
 
 def freeze_balanced(path, *, stage1_id, batch, shared_lr, budget_ok, p1, if_cadence,
-                    initial_p1=None, synthetic=False):
+                    initial_p1=None, synthetic=False, stage1_model=None):
     """Write once after G1. Keep the ID external so every protocol field is hashed."""
     gate = p1_gate(p1, shared_lr, budget_ok)
     check(gate["action"] == "eligible_for_review", "Cannot freeze before G1")
@@ -78,6 +79,9 @@ def freeze_balanced(path, *, stage1_id, batch, shared_lr, budget_ok, p1, if_cade
         p["initial_p1"] = initial_p1
     if synthetic:
         p["kind"] = "SYNTHETIC"
+    else:
+        require_stage1(stage1_model, stage1_id, step=0)
+        p["s1_source_id"] = os.environ["CASCADE_S1_SOURCE_ID"]
     p["frozen_at_ns"] = time_ns()
     check_balanced(p)
     payload = json.dumps(p, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -110,6 +114,7 @@ def validate_stage2(args, fingerprint=None):
     check(args.protocol and args.protocol_id, "Require an independently frozen protocol and ID")
     p = json.loads(args.protocol.read_text(encoding="utf-8"))
     check(p.get("kind", "EXPERIMENT") == "EXPERIMENT", "Synthetic protocol cannot train")
+    check(p.get("s1_source_id") == os.environ["CASCADE_S1_SOURCE_ID"], "Protocol S1 source mismatch")
     if p.get("design") == "balanced":
         check(args.stage != "P1" and type(p.get("frozen_at_ns")) is int and p["frozen_at_ns"] < time_ns(),
               "Only downstream runs may use an earlier balanced freeze")

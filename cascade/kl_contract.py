@@ -1,6 +1,7 @@
 """Formal dual-domain scoring. Small or single-domain probes remain diagnostic."""
 import json
 import random
+import re
 from pathlib import Path
 
 from cascade.eval_assets import read_jsonl
@@ -18,6 +19,22 @@ REQUIRED_IF = {0, 48, 96, 144}
 def token_id(rows):
     return content_id([(r["domain"], r["source_row"], r["sample"], r["prompt_token_ids"],
                         r["response_token_ids"]) for r in rows])
+
+
+def domain_banks(meta, rows):
+    """Bind the ordered records of each domain independently of the shared path."""
+    source = meta.get("s1_source_id")
+    if not isinstance(source, str) or not re.fullmatch("[0-9a-f]{64}", source):
+        raise ValueError("Missing S1 execution for KL bank")
+    result = {}
+    for domain in DOMAINS:
+        subset = [r for r in rows if r["domain"] == domain]
+        binding = dict(domain=domain, s1_source_id=source, model_id=meta["model_id"],
+                       holdout_sha256=meta["sources_sha256"][domain],
+                       responses=len(subset), rows_sha256=content_id(subset),
+                       token_sha256=token_id(subset))
+        result[domain] = dict(binding, bank_id=content_id(binding))
+    return result
 
 
 def require_domains(names):
@@ -38,7 +55,7 @@ def select_domains(args):
         plan = json.loads(args.if_savings.read_text(encoding="utf-8"))
         required = plan.get("matched_steps")
         if not (plan.get("stage") == "I1" and plan.get("stage1_id") == args.stage1_id and
-                (plan.get("extra_if_hours", 0) > 8 or plan.get("deadline_risk") is True) and
+                plan.get("deadline_risk") is True and
                 isinstance(required, list) and required and all(type(s) is int and
                 s in range(0, 145, 16) for s in required)):
             raise ValueError("Require the I1 savings decision and all matched crossing checkpoints")
@@ -86,3 +103,5 @@ def check_bank(meta, rows, stage1_id):
             raise ValueError("Invalid or duplicated token bank row")
     if expected:
         raise ValueError("Incomplete dual-domain bank")
+    if meta.get("domain_banks") != domain_banks(meta, rows):
+        raise ValueError("KL domain bank belongs to a different S1 execution or has changed")

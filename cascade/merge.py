@@ -11,6 +11,7 @@ from peft import PeftConfig, PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from cascade.provenance import content_id, model_fingerprint, require_pinned_source
+from cascade.s1_source import seal
 from cascade.train import reference_batches
 from cascade.train_ops import token_logps
 
@@ -30,6 +31,10 @@ def merge(adapter, output, source, device="cpu"):
     recorded = PeftConfig.from_pretrained(str(adapter), local_files_only=True).base_model_name_or_path
     if not recorded or Path(recorded).resolve() != source:
         raise ValueError("The adapter was trained on a different base")
+    require_pinned_source(source, model_fingerprint(source))
+    if adapter.name != "checkpoint-96" or adapter.is_symlink():
+        raise ValueError("Only the original replacement checkpoint-96 may be merged")
+    origin = seal(adapter.parent, None)
     tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=True)
     batches = reference_batches(tokenizer, device, 1024)
 
@@ -74,6 +79,10 @@ def merge(adapter, output, source, device="cpu"):
             "base_to_reload_max_abs": (base - after).abs().max().item(),
             "repeat_max_abs": (after - repeated).abs().max().item(),
         }
+        origin["model_id"] = report["model_id"]
+        if origin != seal(adapter.parent, report["model_id"]):
+            raise ValueError("Source changed during merge")
+        report.update(diagnostic_only=False, s1_source=origin, s1_source_id=content_id(origin))
         (staged / "merge.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         staged.rename(output)
     return report

@@ -388,13 +388,14 @@ def simulated(folder):
         == document(checkpoint / "checkpoint.json")["adapter_id"],
         "unexpected integration result",
     )
-    # Simulated producer scores are diagnostic. Changing the envelope cannot admit them.
+    # The pinned historical protocol predates a source ID. Relabeling the
+    # envelope must now fail at the freeze, before any score can be imported.
     write(path, dict(document(path), kind="EXPERIMENT"))
     try:
         convert(path)
     except ValueError as exc:
         require(
-            "formal bank" in str(exc) or "diagnostic" in str(exc),
+            str(exc) == "missing frozen protocol S1 source ID",
             "unexpected formal rejection",
         )
     else:
