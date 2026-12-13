@@ -12,9 +12,10 @@ Decisions:
 2. Technical failure (node allocation failure, preemption, hardware, abnormal process exit) is defined before formal launch. After confirming the end state, no duplicates and enough budget, rerun from that run's start with identical settings. Keep every attempt; take the first valid result. Collapse, low scores and missed research gates are never technical failures. Report rerun counts per arm; check clustering by k.
 3. 76564 record kept: three runs exited normally; 10 pre-sampling state items matched after resume; strict trajectory reproduction FAILED. Saved-state strict equality stays a hard gate. Uninterrupted twins diverged (step-4 grad norm, step-5 reward sum): no tolerance from this pair, no equivalence claim.
 4. G3 scope: statistical reproducibility, not bitwise.
+5. G0 wave trace (research-lead decision, 2026-12-13; follows candidate A and aae0c99 §5.2 item 3): the k = 8 two-complete-wave trace keeps group integrity, sample identities and no duplicate or lost updates across wave boundaries within one continuous run. The restart part is dropped: formal runs never resume, so a resume test would be a circular gate. Replacement negative check: the stage-2 trainer and cascade-analysis reject any formal run whose events contain a resume or more than one launch after .batch start; only a Slurm REQUEUED before .batch start is allowed. The check is tested once with a synthetic event log.
 
 Pending (not done):
 - Engineering investigation and final admission (review aae0c99 §5.1 blocks A1-A3).
 - Twin evaluation: endpoint missing (both runs ended at step 16; steps 8 and 16 saved). Step-16 substitute is an open owner decision (e402). No new training runs.
-- How the G0 restart check applies under candidate A (aae0c99 §5.2).
+- The three 76564 clean exits are engineering-reported; confirm them from the sacct terminal state, not only execution.json.
 - P1 stays paused.
