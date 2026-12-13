@@ -120,10 +120,10 @@ class SyntheticExchange(TestCase):
     def replay(self, main):
         header = panels.check_header
 
-        def fixture_header(meta, *args):
+        def fixture_header(meta, *args, **kwargs):
             copy = dict(meta)
             self.assertEqual(copy.pop("fixture"), "SYNTHETIC")
-            return header(copy, *args)
+            return header(copy, *args, **kwargs)
 
         # Only the test supplies the fixture roster and strips the fixture marker
         # for header comparison. Original traces, IDs and summary bytes stay intact.

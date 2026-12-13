@@ -298,7 +298,7 @@ class SyntheticScoring(TestCase):
         )
         self.assertEqual(
             report["pairs"][0]["letter_sensitivity"],
-            dict(n=4328, min_delta=-7, max_delta=-7),
+            dict(n=4328, min_delta=-7, max_delta=-7, literal_delta=-7),
         )
 
     def test_rescoring_requires_originals_even_if_claims_are_rehashed(self):

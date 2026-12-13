@@ -43,9 +43,13 @@
   "allOf":[
     {
       "if":{"properties":{"kind":{"const":"EXPERIMENT"}}},
-      "then":{"required":["continuity","ifeval_protocol_id"],"properties":{
+      "then":{"required":["continuity","ifeval_protocol_id","s1_gate"],"properties":{
         "ifeval_protocol_id":{"$ref":"#/$defs/e456"},
-        "s1":{"properties":{"eval_evidence":{"required":["ifeval_protocol_id","ifeval_replay"]}}},
+        "s1_gate":{"type":"object","required":["schema","ifeval_protocol_id","model_id","s1_source_id","n","net_correct","passed","letter_sensitivity"],
+          "properties":{"schema":{"const":"cascade-s1-gate-e456-1"},"ifeval_protocol_id":{"$ref":"#/$defs/e456"},
+            "model_id":{"$ref":"#/$defs/hash"},"s1_source_id":{"$ref":"#/$defs/hash"},"n":{"const":541},
+            "net_correct":{"type":"integer","minimum":28},"passed":{"const":true}}},
+        "s1":{"required":["ifeval_letter_pass"],"properties":{"ifeval_letter_pass":{"$ref":"#/$defs/options"},"eval_evidence":{"required":["ifeval_protocol_id","ifeval_replay"]}}},
         "schema":{"const":"cascade-balanced-e352-1"},
         "continuity":{"type":"object","required":["schema","head","pilot","main"],"properties":{
           "schema":{"const":"cascade-continuity-e401"},"head":{"$ref":"#/$defs/hash"},
@@ -58,7 +62,7 @@
         "runs":{"items":{"required":["attempt_id","cell_id","terminal_id"],"properties":{
           "attempt_id":{"$ref":"#/$defs/hash"},"cell_id":{"$ref":"#/$defs/hash"},"terminal_id":{"$ref":"#/$defs/hash"},
           "execution":{"required":["attempt_id","cell_id","resume"],"properties":{"resume":{"type":"null"}}},
-          "evals":{"items":{"properties":{"eval_evidence":{"$ref":"#/$defs/selection","required":["ifeval_protocol_id","ifeval_replay"]},
+          "evals":{"items":{"required":["ifeval_letter_pass"],"properties":{"ifeval_letter_pass":{"$ref":"#/$defs/options"},"eval_evidence":{"$ref":"#/$defs/selection","required":["ifeval_protocol_id","ifeval_replay"]},
             "kl_evidence":{"$ref":"#/$defs/selection"}}}}
         }}}
       }},
@@ -433,6 +437,7 @@
       ]
     },
     "e456":{"const":"b26d74877a48553f7c7d5f1e91a23e14cfac3d633f1e38218e4f29720375f497"},
+    "options":{"type":"object","required":["1122","1129"],"maxProperties":2,"additionalProperties":{"type":"string","pattern":"^[01]{27}$"}},
     "hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
     "selfScore": {"properties":{"forward_kl_nats_sum":{"const":0},"forward_kl_nats_per_active_token":{"const":0},"forward_kl_nats_per_response":{"const":0}}},
     "domain": {

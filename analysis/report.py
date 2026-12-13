@@ -259,6 +259,7 @@ def _summarize(doc, runs, pool_audit):
         positive_favors="k=8",
         design_power=seed_power(len(primary_pairs)),
     )
+    diagnostic_draws = [] if doc["kind"] == "EXPERIMENT" else None
     if matched["status"] == "available":
         first = matched["first"]
         for rule in ("first", "last"):
@@ -269,7 +270,9 @@ def _summarize(doc, runs, pool_audit):
             [dict(first[r["id"]], scores=r["scores"]) for r in pair]
             for pair in primary_pairs
         ]
-        h1["conditional_prompt"] = bootstrap(boot_pairs, doc["s1"]["if_pass"])
+        h1["conditional_prompt"] = bootstrap(
+            boot_pairs, doc["s1"]["if_pass"], reuse=diagnostic_draws
+        )
         if full:
             h1["trend"] = trend(
                 {
@@ -325,6 +328,7 @@ def _summarize(doc, runs, pool_audit):
         report["s1_source_id"] = doc["merge"]["s1_source_id"]
         report["stage2_protocol"] = doc["stage2_protocol"]
     if doc["kind"] == "EXPERIMENT":
+        report["s1_gate"] = doc["s1_gate"]
         report["continuity"] = doc["continuity"]
         report["ifeval_protocol_id"] = doc["ifeval_protocol_id"]
     if balanced:
@@ -348,4 +352,8 @@ def _summarize(doc, runs, pool_audit):
         comparison["observed_matched_rows"] = len(predictive.get("rows", []))
     if pool_audit is not None:
         report.update(protocol="frozen_balanced_e352", pool_audit=pool_audit)
+    if diagnostic_draws is not None:
+        from .letter_sensitivity import attach
+
+        attach(doc, report, diagnostic_draws)
     return report

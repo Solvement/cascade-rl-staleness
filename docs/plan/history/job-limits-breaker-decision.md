@@ -40,11 +40,12 @@ A review line, not a budget cap. The owner set no compute-saving caps.
 
 - Balance: 1,636 of 18,000 GPU-minutes used, 16,364 left. TRESRunMins 97 listed separately.
 - Full 275-row check against 61 historical items. Closed parent allocations of this project: 54,431 GPU-seconds.
-- 83 positive-duration requeues: 8,992 s.
-- Cancellation during configuration: 61 s, listed separately.
-- 74419: parent row 0 s, but a 1 s .batch exists.
-- An old observation of 118 s: open estimate only.
-- Most conservative provisional total with the last two: 9,171 s, about 2.55 A100-h, far below 20.
+- Conservative review total (formula confirmed by engineering, follow-up dispatch ctx_6b82684e6b8e): 9,171 s = 8,992 + 61 + 118, about 2.55 A100-h, far below 20.
+  - 8,992 s: 83 positive-duration REQUEUED parent allocations with no .batch seen.
+  - 61 s: job 74159, a separate parent row cancelled during configuration.
+  - 118 s: job 74419, the historical gap between the observed configuration time and its 0 s parent row; a conservative estimate only.
+- 74419 anomaly: parent ElapsedRaw 0 s, but a 1 s .batch child step of the same DBIndex exists. The 1 s is not added. 74419 is not counted as an 84th proven pre-batch failure.
+- 9,171 s serves the conservative review only. The closed-ledger 54,431 GPU-seconds include the 8,992 s and 61 s, not the 118 s and not the 1 s .batch.
 - This replaces the Google review's estimate (about 2.1-2.2 A100-h, from 6,240 s pre-e297 plus later pre-batch requeues) and its 1,619/18,000 GPU-minute figure at 17:22:19 UTC.
 - Actual consumption, parent rows, time limits and reservations are separate quantities.
 - §6 budget: the old balance (about 286 A100-h, 12/12 07:04 UTC) is replaced. B0 avg@8 runtime is still to be measured; greedy run time is not used as an observation for it.

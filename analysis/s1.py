@@ -50,6 +50,8 @@ class S1Files:
     head: Path | None = None
     pilot: Path | None = None
     ifeval_protocol: Path | None = None
+    ifeval_base: Path | None = None
+    ifeval_originals: Path | None = None
 
 
 def add_source_args(parser):
@@ -59,6 +61,12 @@ def add_source_args(parser):
         help="independently frozen e440 ifeval_protocol.json",
     )
     group = parser.add_argument_group("formal S1 provenance (offline files)")
+    group.add_argument(
+        "--ifeval-base", type=Path, help="e456 rescored 76450 summary.json"
+    )
+    group.add_argument(
+        "--ifeval-originals", type=Path, help="retained base or B0 generation directory"
+    )
     group.add_argument("--s1-source-id-file", type=Path, help="independent frozen ID")
     group.add_argument(
         "--s1-run", type=Path, help="S1 directory containing checkpoint-96"
@@ -95,6 +103,8 @@ def source_files(args, candidate):
         args.stage2_head_file,
         args.pilot_protocol,
         args.ifeval_protocol,
+        args.ifeval_base,
+        args.ifeval_originals,
     )
     if not any(fields) and not any(archives):
         return None

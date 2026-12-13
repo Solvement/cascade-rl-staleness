@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 from .b0 import b0, rescore
-from .e0 import convert, diagnostic
+from .e0 import convert, diagnostic, s1_gate
 from .inputs import document
 from .report import analyze
 from .synthetic import fixture
@@ -52,8 +52,11 @@ def main():
         type=Path,
         help="check an e440 archive summary against originals",
     )
+    source.add_argument(
+        "--s1-gate", type=Path, help="merged S1 formal evaluation summary.json"
+    )
     parser.add_argument(
-        "--ifeval-originals", type=Path, help="retained base or B0 generation directory"
+        "--s1-merge", type=Path, help="verified S1 merge.json for --s1-gate"
     )
     parser.add_argument("--output", type=Path, help="new JSON file (default stdout)")
     args = parser.parse_args()
@@ -63,6 +66,14 @@ def main():
                 parser.error("e440 requires --ifeval-originals and no --archive")
             result = rescore(
                 args.ifeval_rescore, args.ifeval_originals, args.ifeval_protocol
+            )
+        elif args.s1_gate:
+            if args.archive or not args.s1_merge:
+                parser.error(
+                    "--s1-gate requires --s1-merge and current formal evidence"
+                )
+            result = s1_gate(
+                args.s1_gate, args.s1_merge, source_files(args, args.s1_gate)
             )
         elif args.e0:
             result = convert(args.e0, s1_files=source_files(args, args.e0))

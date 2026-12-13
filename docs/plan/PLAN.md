@@ -289,7 +289,12 @@ The total is about 110-150 of about 286 A100-h remaining (v2.3 text, 12/12). **[
 - Count: per distinct allocation DBIndex, parent-row ElapsedRaw x GPU count from AllocTRES. .batch and .extern rows are never added. If AllocTRES is missing, use the requested or partition GPU count as a separately listed conservative upper bound. Zero-GPU jobs are excluded. A job missing its .batch row is checked against logs and events; it is not treated as a proven failure.
 - Never-allocated zero-second jobs are listed separately. Jobs that failed after entering .batch are counted under the e401 technical-failure rule (§5.2), not here.
 - On crossing: in-flight work continues; only new submissions pause; immediate review by the other model group and Google; no design change.
-- Accounting at 17:35:48 UTC: full 275-row check against 61 historical items. Closed parent allocations of this project: 54,431 GPU-seconds. 83 positive-duration requeues: 8,992 s. Cancellation during configuration: 61 s, listed separately. 74419: parent row 0 s, but a 1 s .batch exists. An old observation of 118 s is listed only as an open estimate. Most conservative provisional total with the last two: 9,171 s, about 2.55 A100-h, far below 20. This replaces the Google review's estimate (about 2.1-2.2 A100-h, ctx_c15224bb0caa).
+- Accounting at 17:35:48 UTC: full 275-row check against 61 historical items. Closed parent allocations of this project: 54,431 GPU-seconds. Conservative review total (engineering-confirmed formula): 9,171 s = 8,992 + 61 + 118, about 2.55 A100-h, far below 20.
+  - 8,992 s: 83 positive-duration REQUEUED parent allocations with no .batch seen.
+  - 61 s: job 74159, a separate parent row cancelled during configuration.
+  - 118 s: job 74419, the historical gap between the observed configuration time and its 0 s parent row; a conservative estimate only.
+  - The 1 s .batch of 74419 is a child step of the same DBIndex (parent ElapsedRaw 0) and is not added. Anomaly noted: parent 0 s with a 1 s .batch. 74419 is not counted as an 84th proven pre-batch failure.
+  - 9,171 s serves the conservative review only. The closed-ledger 54,431 GPU-seconds include the 8,992 s and 61 s, not the 118 s and not the 1 s .batch. This replaces the Google review's estimate (about 2.1-2.2 A100-h, ctx_c15224bb0caa).
 - Keep actual consumption, parent rows, time limits and reservations as separate quantities.
 
 ## 7. Cut order

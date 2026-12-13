@@ -143,12 +143,19 @@ def sensitivity(summary, selected, mode, seeds):
                 x != score["over_two_points"] for x in flags
             )
         score["letter_sensitivity"] = diagnostic
+
+    def literal(stage):
+        return summary["stages"][stage]["letter_sensitivity"]["literal_correct"]
+
     for pair in summary["pairs"]:
         changes = [
             b - a for a, b in zip(counts[pair["from"]], counts[pair["to"]], strict=True)
         ]
         pair["letter_sensitivity"] = dict(
-            min_delta=min(changes), max_delta=max(changes), n=IF_N * len(seeds)
+            min_delta=min(changes),
+            max_delta=max(changes),
+            literal_delta=literal(pair["to"]) - literal(pair["from"]),
+            n=IF_N * len(seeds),
         )
 
 
@@ -284,7 +291,7 @@ def tallied(trace, totals, changes):
         )
 
 
-def rescore(path, root, protocol):
+def rescore(path, root, protocol, *, base_pair=None):
     """Read the producer's e440 evidence. No generation or full rescoring here."""
     doc = document(path)
     mode = doc.get("mode")
@@ -313,6 +320,9 @@ def rescore(path, root, protocol):
     )
     selected, totals, changes = {}, {}, []
     rows = tallied(trace, totals, changes)
+    if base_pair is not None:
+        require(mode == "base" and not diagnostic, "expected formal e456 base")
+        decisions = {}
     if mode == "base":
         prior = root / "traces.jsonl"
         require(
@@ -328,6 +338,8 @@ def rescore(path, root, protocol):
         for row, old in zip(rows, records(prior), strict=True):
             answer, bits = ifeval.check_row(row, key, original=old)
             correct += int(all(bits))
+            if base_pair is not None:
+                decisions[str(row["key"])] = int(all(bits))
             if row["key"] in ifeval.KEYS:
                 selected[row["key"], None] = (answer, bits)
         values, literal = ifeval.alternatives(correct, selected, (None,))
@@ -396,6 +408,16 @@ def rescore(path, root, protocol):
     result["totals"] = totals
     result["changes"] = changes
     result["producer_totals_verified"] = "totals" in doc
+    if base_pair is not None:
+        base_pair.update(
+            if_correct=correct,
+            if_pass=decisions,
+            eval_evidence={ifeval.ID: key},
+            ifeval_letter_pass={
+                str(k): ifeval.strict_options(k, *selected[k, None])
+                for k in ifeval.KEYS
+            },
+        )
     result.update(
         {
             k: doc[k]

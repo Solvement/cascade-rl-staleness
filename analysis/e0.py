@@ -314,7 +314,7 @@ def checkpoint_adapter(directory, root, step, config, shared):
     return expected
 
 
-def evaluation(directory, adapter, shared, *, stage="S1"):
+def evaluation(directory, adapter, shared, *, stage="S1", gate=False):
     summary = document(directory / "summary.json")
     identity(summary, summary, adapter, shared, "cascade-eval-v2.1")
     need(
@@ -331,6 +331,7 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
         "expected greedy non-thinking 2048-token evaluation",
     )
     formal = shared.get("formal")
+    profile = {}
     panels = CORE
     if formal:
         if ifeval.ID in shared or ifeval.ID in summary or ifeval.REPLAY in summary:
@@ -343,10 +344,12 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
             "invalid evaluation snapshot binding",
         )
         scope = panel_contract.check_header(
-            summary, summary["metrics"], summary.get("step"), stage
+            summary, summary["metrics"], summary.get("step"), stage, gate=gate
         )
         if scope == "full":
             panels = FULL
+        elif scope == "s1_gate":
+            panels = {"ifeval": CORE["ifeval"]}
         roster = panel_contract.Roster(panels)
     scores = {name: {} for name in panels}
     instruction_wins, instruction_count = defaultdict(int), defaultdict(int)
@@ -360,7 +363,11 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
         if formal:
             source_join(row, shared["s1_source_id"])
             if name == "ifeval" and (ifeval.ID in shared or ifeval.ID in row):
-                ifeval.check_row(row, shared.get(ifeval.ID))
+                answer, bits = ifeval.check_row(row, shared.get(ifeval.ID))
+                if row["key"] in ifeval.KEYS:
+                    profile[str(row["key"])] = ifeval.strict_options(
+                        row["key"], answer, bits
+                    )
             elif ifeval.ID in row:
                 ifeval.bind(row, shared.get(ifeval.ID))
             require(
@@ -472,10 +479,65 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
             if formal
             else {}
         ),
-        "math_correct": sum(scores["math500"].values()),
+        **(
+            {"math_correct": sum(scores["math500"].values())}
+            if "math500" in scores
+            else {}
+        ),
+        **({ifeval.PROFILE: profile} if profile else {}),
         "if_correct": sum(scores["ifeval"].values()),
         "if_pass": scores["ifeval"],
     }
+
+
+def gate_result(point, merge, files):
+    from .b0 import rescore
+
+    require(
+        files.ifeval_base and files.ifeval_originals,
+        "S1 gate requires e456 base and original 76450 traces",
+    )
+    base = {}
+    report = rescore(
+        files.ifeval_base, files.ifeval_originals, files.ifeval_protocol, base_pair=base
+    )
+    require(
+        report["model_id"] == merge["source_id"]
+        and point["eval_evidence"]["model_id"] == merge["model_id"],
+        "wrong S1 gate model or base",
+    )
+    return dict(
+        kind="EXPERIMENT",
+        schema="cascade-s1-gate-e456-1",
+        ifeval_protocol_id=report[ifeval.ID],
+        model_id=merge["model_id"],
+        s1_source_id=merge["s1_source_id"],
+        base_traces_sha256=report["traces_sha256"],
+        s1_traces_sha256=point["eval_evidence"]["traces_sha256"],
+        **ifeval.gate(base, point),
+    )
+
+
+def s1_gate(path, merge_path, files):
+    """The single-task S1 check cannot substitute for a full S1 main panel."""
+    require(
+        path.name == "summary.json" and files and not files.archive,
+        "missing current S1 evidence",
+    )
+    merge = document(merge_path)
+    validate_merge(merge, merge.get("model_id"))
+    check_merge(merge, s1_files=files, roots=(path.parent, merge_path.parent))
+    shared = dict(
+        formal=True,
+        s1_source_id=merge["s1_source_id"],
+        model_id=merge["model_id"],
+        ifeval_protocol_id=ifeval.frozen(files.ifeval_protocol, path.parent),
+    )
+    try:
+        point = evaluation(path.parent, None, shared, gate=True)
+    except KeyError as exc:
+        raise ValueError("incomplete S1 gate evaluation") from exc
+    return gate_result(point, merge, files)
 
 
 def forward_kl(directory, adapter, shared, *, sparse=False):
@@ -946,6 +1008,11 @@ def convert(path, *, s1_files=None):
                 "required e401 training metadata missing",
             )
             require(ifeval.ID in out, "e401 runs require frozen e440 IFEval protocol")
+            require(
+                "eval_evidence" in out["s1"], "missing S1 evaluation for the e456 gate"
+            )
+            out["s1_gate"] = gate_result(out["s1"], out["merge"], s1_files)
+            require(out["s1_gate"]["passed"], "S1 gain below the 28-prompt gate")
             out["continuity"] = continuity.verify(path, spec, out, s1_files)
     if issues:
         out.update(schema="cascade-e0-partial-1", issues=issues)

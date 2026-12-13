@@ -17,6 +17,8 @@ FORMAL_ID = "b26d74877a48553f7c7d5f1e91a23e14cfac3d633f1e38218e4f29720375f497"
 # Zero-based instruction index, minimum count, frozen draw, literal diagnostic.
 KEYS = {1122: (1, 4, "t", "#"), 1129: (0, 6, "v", "!")}
 PAIRS = tuple(product(ascii_lowercase, repeat=2))
+FROZEN_INDEX = PAIRS.index(("t", "v"))
+PROFILE = "ifeval_letter_pass"
 
 
 def canonical(obj):
@@ -226,6 +228,80 @@ def check_row(row, expected, *, b0=False, original=None):
     return answer, bits
 
 
+def strict_options(key, text, bits):
+    """Strict prompt outcome for a..z then the literal punctuation, without text."""
+    index, minimum, _, symbol = KEYS[key]
+    lower = text.lower()
+    return "".join(
+        "1" if bits[1 - index] and lower.count(c) >= minimum else "0"
+        for c in ascii_lowercase + symbol
+    )
+
+
+def scenarios(panel):
+    """Validated key-level outcomes. The last row is the separate literal diagnostic."""
+    import numpy as np
+
+    ids, profile = panel.get("if_pass"), panel.get(PROFILE)
+    require(
+        isinstance(ids, dict)
+        and len(ids) == 541
+        and all(type(v) is int and v in (0, 1) for v in ids.values())
+        and sum(ids.values()) == panel.get("if_correct")
+        and isinstance(profile, dict)
+        and profile.keys() == set(map(str, KEYS)),
+        "incomplete IFEval pairing evidence",
+    )
+    a, b = (profile[str(k)] for k in KEYS)
+    require(
+        all(
+            isinstance(x, str) and len(x) == 27 and set(x) <= {"0", "1"} for x in (a, b)
+        ),
+        "invalid IFEval letter outcomes",
+    )
+    result = np.array([*product(a[:26], b[:26]), (a[-1], b[-1])], dtype=int)
+    require(
+        result[FROZEN_INDEX].tolist() == [ids.get(str(k)) for k in KEYS],
+        "frozen decisions disagree with letter evidence",
+    )
+    return result
+
+
+def gate(base, s1):
+    from .metrics import transitions
+
+    for panel in (base, s1):
+        bind(panel.get("eval_evidence"), FORMAL_ID)
+    left, right = scenarios(base), scenarios(s1)
+    paired = transitions(base["if_pass"], s1["if_pass"])
+    require(paired is not None, "different S1 and base prompt keys")
+    gain = paired["01"] - paired["10"]
+    changes = (right - left).sum(axis=1)
+    gains = gain + changes - changes[FROZEN_INDEX]
+    passes = gains[:-1] >= 28
+    return dict(
+        n=541,
+        base_correct=base["if_correct"],
+        s1_correct=s1["if_correct"],
+        paired_transitions=paired,
+        net_correct=gain,
+        gain_pp=100 * gain / 541,
+        minimum_net_correct=28,
+        passed=gain >= 28,
+        letter_sensitivity=dict(
+            diagnostic_only=True,
+            combinations=676,
+            pair_order="1122 a-z outer, 1129 a-z inner",
+            net_by_pair=gains[:-1].tolist(),
+            min_net=int(gains[:-1].min()),
+            max_net=int(gains[:-1].max()),
+            passes=int(passes.sum()),
+            flips=int((passes != (gain >= 28)).sum()),
+            literal=dict(net_correct=int(gains[-1]), passed=bool(gains[-1] >= 28)),
+        ),
+    )
+
+
 def alternatives(correct, observations, seeds):
     """Return counts in shared (a,a) ... (z,z) order and a separate literal count.
 
@@ -242,11 +318,10 @@ def alternatives(correct, observations, seeds):
         for key, (_, _, _, symbol) in KEYS.items()
     }
     for (key, _), (text, bits) in observations.items():
-        i, minimum, _, _ = KEYS[key]
         fixed -= int(all(bits))
-        if bits[1 - i]:
-            answer = text.lower()
-            for letter in hits[key]:
-                hits[key][letter] += int(answer.count(letter) >= minimum)
+        for letter, passed in zip(
+            hits[key], strict_options(key, text, bits), strict=True
+        ):
+            hits[key][letter] += int(passed)
     counts = [fixed + hits[1122][a] + hits[1129][b] for a, b in PAIRS]
     return counts, fixed + hits[1122]["#"] + hits[1129]["!"]

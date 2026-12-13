@@ -214,6 +214,28 @@ class SyntheticDownstream(unittest.TestCase):
                 return evaluation(directory, None, shared)
 
             self.assertEqual(read_panel()["eval_evidence"][ifeval.ID], pin)
+            # Only the explicit gate reader can use a one-task S1 summary.
+            metric = summary["metrics"]["ifeval"]
+            single = dict(
+                summary,
+                panel_role="s1_gate",
+                panel_scope="s1_gate",
+                panel_complete=False,
+                metrics=dict(ifeval=metric),
+                benchmark_sources=dict(ifeval=summary["benchmark_sources"]["ifeval"]),
+                panel=dict(
+                    mean_accuracy=metric["accuracy"], worst_accuracy=metric["accuracy"]
+                ),
+            )
+            all_tasks = data
+            with patch.dict(summary, single):
+                data = cells
+                with self.assertRaises(ValueError):
+                    read_panel()
+                only = evaluation(directory, None, shared, gate=True)
+                self.assertNotIn("math_correct", only)
+                self.assertEqual(only["if_correct"], metric["correct"])
+            data = all_tasks
             for obj in (summary, cells[-1]):
                 for other in (None, "9" * 64):
                     obj[ifeval.ID] = other

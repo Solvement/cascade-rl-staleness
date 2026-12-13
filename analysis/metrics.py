@@ -155,7 +155,7 @@ def prompt_differences(low, high, ids):
     return 100 * (matched_scores(high) - matched_scores(low))
 
 
-def bootstrap(pairs, ids):
+def bootstrap(pairs, ids, *, reuse=None):
     """Fix MATH weights. Resample IF IDs synchronously across checkpoints within seed."""
     if ids is None or len(ids) != IF_N or len(pairs) not in (3, 4, 5):
         raise ValueError("expected all endpoint pairs and 541 shared prompt IDs")
@@ -166,6 +166,14 @@ def bootstrap(pairs, ids):
         # Linear interpolation commutes with averaging over sampled IDs.
         index = rng.integers(IF_N, size=(REPS, IF_N))
         draws.append(values[index].mean(axis=1))
+        if reuse is not None:
+            # Save only multiplicities of the two affected IDs in these very draws.
+            from .ifeval import KEYS
+
+            counts = np.column_stack(
+                [(index == sorted(ids).index(str(k))).sum(axis=1) for k in KEYS]
+            )
+            reuse.append((draws[-1], counts))
 
     def ci(x):
         return np.percentile(x, [2.5, 97.5], method="linear").tolist()

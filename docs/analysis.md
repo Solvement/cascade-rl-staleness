@@ -46,16 +46,21 @@ $sourceArgs = @(
 $continuity = @(
   '--stage2-ledger', 'retained',
   '--stage2-head-file', 'independent/latest-snapshot-id.txt',
-  '--pilot-protocol', 'retained/pilot.json',
-  '--ifeval-protocol', 'independent/ifeval_protocol.json'
+  '--pilot-protocol', 'retained/pilot.json'
 )
+$scores = @(
+  '--ifeval-protocol', 'independent/ifeval-e440-linux.json',
+  '--ifeval-base', 'scored/base/summary.json',
+  '--ifeval-originals', 'retained/76450'
+)
+python -m analysis --s1-gate candidate/gate/summary.json --s1-merge candidate/merge.json @sourceArgs @scores
 python -m analysis --pilot-merge candidate/merge.json @sourceArgs @continuity
-python -m analysis --e0 candidate/manifest.json @sourceArgs @continuity --output candidate/export.json
-python -m analysis --experiment-input candidate/export.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity --output candidate/report.json
-python -m analysis.figure --report candidate/report.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity --output candidate/figure.png
+python -m analysis --e0 candidate/manifest.json @sourceArgs @continuity @scores --output candidate/export.json
+python -m analysis --experiment-input candidate/export.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity @scores --output candidate/report.json
+python -m analysis.figure --report candidate/report.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity @scores --output candidate/figure.png
 ```
 
-The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate, ledger=..., head=..., pilot=..., manifest=..., ifeval_protocol=...)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The fifth argument is the candidate directory. Logs and original paths stay out of normalized reports.
+The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate, ledger=..., head=..., pilot=..., manifest=..., ifeval_protocol=..., ifeval_base=..., ifeval_originals=...)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The fifth argument is the candidate directory. Logs and original paths stay out of normalized reports.
 
 The merge needs explicit JSON `diagnostic_only=false`, `adapter_sha256`, `s1_source` and `s1_source_id` alongside the existing model, base and reload evidence. The canonical ID uses the full `cascade-s1-source-v1` object and the compact sorted serialization below. It must match both the declaration and the separate freeze. The source binds the run name, job, step, base, merged model, adapter, parent and batch outcomes and five evidence digests. The checker hashes the original bytes of `run.json`, `execution.json`, accounting and log files. It hashes the compact sorted map of direct file names to byte hashes for `checkpoint-96`. It also recomputes the adapter ID from its weights and configuration. It never deserializes weights.
 
@@ -456,18 +461,18 @@ The 76450 trace SHA-256 was `a8185aac2c2e7616504d861f472a0e6e011e13724a14b9de634
 
 All six bit changes were confined to the target instructions. SFT and RLHF each lost instruction 1 on 1129, already a strict failure. IFRL and MathRL each gained instruction 2 on 1122 and lost instruction 1 on 1129, reversing the strict decisions on both prompts. The base had no changes. The contrasts below subtract counts in the indicated order over 541 prompts. Multiply by 100/541 for percentage points. Each pair of letters applies to every answer, including every seed in an eight-sample panel. These are dependent scenarios on the same data.
 
-| Greedy contrast | e440 diagnostic | Shared range |
-|---|---:|---:|
-| RLHF − SFT | −17 | −17 |
-| IFRL − SFT | 139 | 138–140 |
-| MathRL − SFT | 144 | 143–145 |
-| IFRL − RLHF | 156 | 155–157 |
-| MathRL − RLHF | 161 | 160–162 |
-| MathRL − IFRL | 5 | 5–6 |
-| Qwen base − SFT | 19 | 18–19 |
-| Qwen base − RLHF | 36 | 35–36 |
-| Qwen base − IFRL | −120 | −121 to −119 |
-| Qwen base − MathRL | −125 | −126 to −124 |
+| Greedy contrast | Linux e440 | Shared range | Literal # and ! diagnostic |
+|---|---:|---:|---:|
+| RLHF − SFT | −17 | −17 | −17 |
+| IFRL − SFT | 139 | 138–140 | 140 |
+| MathRL − SFT | 144 | 143–145 | 145 |
+| IFRL − RLHF | 156 | 155–157 | 157 |
+| MathRL − RLHF | 161 | 160–162 | 162 |
+| MathRL − IFRL | 5 | 5–6 | 5 |
+| Qwen base − SFT | 19 | 18–19 | 20 |
+| Qwen base − RLHF | 36 | 35–36 | 37 |
+| Qwen base − IFRL | −120 | −121 to −119 | −120 |
+| Qwen base − MathRL | −125 | −126 to −124 | −125 |
 
 No paired direction changed. MathRL − IFRL was 5 in 624 combinations and 6 in 52. B0 reference flags apply to complete sampled panels only. No eight-sample, merged S1 or main-trial answers were available for these checks. The base alone gave 371 in 104 combinations and 372 in 572. Passing the paired S1 gate needs 28 further correct prompts, hence 399 or 400 respectively. The frozen Linux result requires at least 400/541. Whether the gate flips is unknown. No H1 or H2 inference follows.
 
@@ -499,6 +504,16 @@ For Qwen use the original `response` bytes and score `answer`. For B0 use `raw_r
 **SYNTHETIC only.** A disposable combined fixture had 17,312 sample cells and 2,164 greedy cells, totaling 30,024 instruction bits. Each sampled stage had 16 correct prompts out of 4,328 at the frozen draw, range 0–16, and all six paired changes stayed zero across 676 pairs. Rehashing a modified source batch failed the join. This tests the eight-seed path without implying that any sampled study results exist.
 
 The report lists every bit change with the stage, mode, seed, key, instruction position and both strict decisions. It excludes answer text. Each Linux archive failed with the Windows configuration or its own sidecar supplied as the external pin. Both Windows archives failed with the Linux pin. Rechecked all four archive file hashes against engineering record `220e641`. The formal join also rejects the twin flags and 76564 source marker from `32cc7b4`.
+
+### Paired S1 decision and Stage-2 sensitivity
+
+Use the `--s1-gate` command above to inspect the decision even when the gain falls short. A valid receipt, source and merge, step zero with no adapter, and a formal S1 panel are required. Only this command accepts the IFEval-only `s1_gate` role and scope with `panel_complete=false`. Main conversion checks all five S1 tasks and recomputes the gate from those rows. It rejects a failed gate. Both paths check the e456 base against the pinned 76450 originals, and match the two models to the merge. Readers and plots replay conversion from independent evidence.
+
+The primary gate counts strict prompt transitions on the same 541 keys. It passes when gains (`01`) minus losses (`10`) are at least 28. At the verified 372-correct base this requires at least 400 correct. No rounded percentages enter the decision. Under `letter_sensitivity`, `net_by_pair` lists the 676 net counts in alphabetical order with key 1122 on the outer loop and 1129 on the inner loop. Each combination is shared by both policies. `flips` counts disagreements with the frozen t/v decision. The literal #/! result is separate and excluded from every range and frequency.
+
+Each current evaluation stores `ifeval_letter_pass` for the two keys only. Each 27-bit string records strict prompt decisions for a–z followed by its literal punctuation. The other instruction on the same prompt must still pass. The report uses one shared pair throughout each scenario across checkpoints, seeds and models. It attaches diagnostics to fixed-step I1, R and I2 comparisons, first and last matched pairs, the H1 seed tests and conditional prompt intervals, and the paired H2 domain comparison. They retain the primary gain crossings, weights, folds and populations. The conditional intervals use the two prompt multiplicities from the exact primary bootstrap draws. No new answers or bootstrap samples are drawn. Missing matches remain unavailable. Ranges and category counts exclude the literal case and report undefined fits separately. These checks cannot select another scorer, gate or primary model.
+
+Run `python -m unittest -q analysis.test_e456 analysis.test_downstream`. In a SYNTHETIC boundary check, 27 failed and 28 passed. Opposite changes on the two keys produced 29 gains and one loss at the frozen draw, net 27–29 over the shared combinations, 25 flips and a literal net of 27. A separate SYNTHETIC full recount with one changed high-arm prompt checked the seed and conditional intervals, fixed endpoint, both R² values and paired RMSE difference. The bootstrap unit test uses 200 draws. At 10,000 draws, direct and reweighted SYNTHETIC literal results agreed for all five seed intervals and the mean interval [−7.014292, −5.861146] pp. Both methods gave RMSE difference −3.469934 pp. The real 77106 base and greedy verification above is independent of these fixtures. A merged S1 score, Stage-2 panel, eight-sample study and step-16 twin evaluations remain outside this verification.
 
 ## B0 strict-prompt summary
 

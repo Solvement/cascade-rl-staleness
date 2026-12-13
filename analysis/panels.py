@@ -39,10 +39,22 @@ def scope(benchmarks, step, stage=None):
     return "core"
 
 
-def check_header(meta, benchmarks, step, stage):
+def check_header(meta, benchmarks, step, stage, *, gate=False):
     require("fixture" not in meta, "fixture cannot authorize a formal panel")
-    label = scope(benchmarks, step, stage)
-    roles = ("full", "matched") if label == "full" else ("cadence",)
+    if gate and meta.get("panel_role") == "s1_gate":
+        require(
+            stage == "S1"
+            and type(step) is int
+            and step == 0
+            and isinstance(benchmarks, dict)
+            and benchmarks.keys() == {"ifeval"},
+            "wrong S1 gate-only panel",
+        )
+        label = "s1_gate"
+        roles = (label,)
+    else:
+        label = scope(benchmarks, step, stage)
+        roles = ("full", "matched") if label == "full" else ("cadence",)
     require(
         meta.get("formal") is True
         and meta.get("panel_scope") == label
