@@ -19,7 +19,7 @@ from .design import (
     validate_protocol,
 )
 from .metrics import crossing
-from . import pool
+from . import continuity, pool
 from .pool_exchange import from_export
 from .formal import (
     check_reference,
@@ -455,6 +455,28 @@ def read(doc, *, s1_files=None):
 
 
 def read_with_pool(doc, *, s1_files=None):
+    result = _read_with_pool(doc, s1_files=s1_files)
+    if doc["kind"] == "EXPERIMENT":
+        continuity.replay(doc, s1_files)
+        _bind_attempts(doc, result[0])
+    return result
+
+
+def _bind_attempts(doc, runs):
+    for row in doc["runs"]:
+        runs[pool.key_of(row)].update(
+            {k: row[k] for k in ("cell_id", "attempt_id", "terminal_id")}
+        )
+
+
+def _read_with_pool(doc, *, s1_files=None):
+    if isinstance(doc, dict) and doc.get("kind") == "HISTORICAL":
+        require(
+            s1_files and s1_files.archive,
+            "historical input requires independent S1 evidence and --archive",
+        )
+        continuity.historical(doc)
+        doc = dict(doc, kind="EXPERIMENT")
     if (
         not isinstance(doc, dict)
         or doc.get("schema") not in (LEGACY, CURRENT, BALANCED, pool.EXPORT)

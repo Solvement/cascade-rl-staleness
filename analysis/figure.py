@@ -77,12 +77,19 @@ def display_data(report, *, s1_files=None):
     require(
         report.get("schema")
         in ("cascade-report-v2.1-1", "cascade-report-v2.2-1", BALANCED_REPORT)
-        and report.get("kind") in ("EXPERIMENT", "SYNTHETIC"),
+        and report.get("kind") in ("EXPERIMENT", "HISTORICAL", "SYNTHETIC"),
         "expected labeled analysis report",
     )
-    if report["kind"] == "EXPERIMENT":
+    if report["kind"] != "SYNTHETIC":
+        from . import continuity
+
+        if report["kind"] == "HISTORICAL":
+            require(
+                s1_files and s1_files.archive, "historical report requires --archive"
+            )
+            continuity.historical(report)
         check_merge(report.get("merge"), s1_files=s1_files)
-        source_join(report, report["merge"]["s1_source_id"])
+        source_join(dict(report, kind="EXPERIMENT"), report["merge"]["s1_source_id"])
         source_join(report.get("plan"), report["s1_source_id"], required=False)
         source_join(report.get("stage2_protocol"), report["s1_source_id"])
         validate_protocol(
@@ -124,7 +131,7 @@ def display_data(report, *, s1_files=None):
     require(
         set(runs) == {run_id(*key) for key in grid}, "report differs from declared plan"
     )
-    if report["kind"] == "EXPERIMENT":
+    if report["kind"] != "SYNTHETIC":
         for key in grid:
             run = runs[run_id(*key)]
             if run.get("present") is False:
@@ -263,6 +270,8 @@ def display_data(report, *, s1_files=None):
             cells[seed, k] = dict(
                 curve=curve, loss=loss, kl=kl, state=" / ".join(state)
             )
+    if report["kind"] == "EXPERIMENT":
+        continuity.replay(report, s1_files, report=True)
     return matched, cells
 
 
@@ -331,7 +340,7 @@ def figure(report, *, s1_files=None):
         bar(0.748, 0.921, 0.202, 0.052, "#FDE9E1")
         text(0.849, 0.947, "SYNTHETIC   /   FIXTURE", 12, ALERT, True, "center")
     else:
-        text(0.95, 0.947, "EXPERIMENT", 12, BODY, True, "right")
+        text(0.95, 0.947, report["kind"], 12, BODY, True, "right")
     bar(0.05, 0.814, 0.90, 0.0015, RULE)
     text(0.05, 0.778, "A    Paired gain and loss", 14, INK, True)
     legend(0.401, 0.778, (1, 8), 0.067)
@@ -530,8 +539,10 @@ def figure(report, *, s1_files=None):
     source = (
         "SYNTHETIC   •   Simulated trajectories only. No experimental estimates."
         if synthetic
-        else "EXPERIMENT   •   Conditional on one merged S1."
+        else report["kind"] + "   •   Conditional on one merged S1."
     )
+    if report["kind"] == "EXPERIMENT":
+        source += f"   •   Snapshot {report['continuity']['head'][:12]}"
     text(0.05, 0.039, source, 10, ALERT if synthetic else BODY)
     text(
         0.95,

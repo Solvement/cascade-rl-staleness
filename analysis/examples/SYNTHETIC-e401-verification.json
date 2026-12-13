@@ -1,0 +1,145 @@
+{
+  "kind": "SYNTHETIC",
+  "register_id": "aff553a33ed43b07610fe9b50b508dd3a8b1f48164fb94d5ff4c77a4aaec5647",
+  "protocol_id": "378a8191678a5738d15194477faef74e599c3c23dd9437ee30e70ae283fef6af",
+  "cells": {
+    "P1-k1-s101": {
+      "submissions": 2,
+      "requeues": 1,
+      "technical_failures": 1,
+      "whole_reruns": 1,
+      "selected": "5b30eab6d45e1dfb693cea046d331ea67af10f9d833ff655c939038f90dfa168",
+      "status": "complete",
+      "attempts": [
+        {
+          "attempt_id": "40401418126a01b0ca7b9f85925e6dc2a399539bcf55f6e14cf3c45427dace2a",
+          "ordinal": 1,
+          "job": "91001",
+          "terminal_id": "b17a5d949e24190df593d3f5b54fdfd28be6e958124627c7a3ed1e04f24de1e2",
+          "outcome": "technical_failure",
+          "requeues": 0,
+          "registered_ns": 1704067200000000000,
+          "allocation_end_ns": 1704067221000000000,
+          "db_index": "500",
+          "steps": 0,
+          "review": {
+            "category": "scheduler",
+            "cause": "BOOT_FAIL",
+            "allocated_seconds": 20,
+            "reviewed_ns": 1704067222000000000
+          }
+        },
+        {
+          "attempt_id": "5b30eab6d45e1dfb693cea046d331ea67af10f9d833ff655c939038f90dfa168",
+          "ordinal": 2,
+          "job": "91002",
+          "terminal_id": "f1b15a44324b0d0ca5da7bc732f9a5e1c82b912510fe36e7c4571a2c028454d2",
+          "outcome": "complete",
+          "requeues": 1,
+          "registered_ns": 1704067224000000000,
+          "allocation_end_ns": 1704067380000000000,
+          "db_index": "502",
+          "steps": 48,
+          "last": "2c46781f0a39cafe1b9a2cbc593570189c5dc2f989901a263ecfbf2b600e315e",
+          "run_sha256": "5faaed0d38b4049280f497857a1fcb44c63e0c417730cb830eea3b964aac8355",
+          "collapse": null,
+          "device": "0",
+          "pid": 300,
+          "node": "fixture"
+        }
+      ]
+    },
+    "P1-k1-s102": {
+      "submissions": 0,
+      "requeues": 0,
+      "technical_failures": 0,
+      "whole_reruns": 0,
+      "selected": null,
+      "status": "missing",
+      "attempts": []
+    },
+    "P1-k8-s101": {
+      "submissions": 1,
+      "requeues": 1,
+      "technical_failures": 0,
+      "whole_reruns": 0,
+      "selected": "c07b313aff67c79cccc8eab72833531fcdc418fdbf8f4da615556feb5b148703",
+      "status": "complete",
+      "attempts": [
+        {
+          "attempt_id": "c07b313aff67c79cccc8eab72833531fcdc418fdbf8f4da615556feb5b148703",
+          "ordinal": 1,
+          "job": "91002",
+          "terminal_id": "82a309947df8c96ad58e37e9d274bf868c0012079d73b8ea8252082c518987a3",
+          "outcome": "complete",
+          "requeues": 1,
+          "registered_ns": 1704067224000000000,
+          "allocation_end_ns": 1704067380000000000,
+          "db_index": "502",
+          "steps": 48,
+          "last": "4d4a1bf16a7b07c7b9b6dbc38c491a25691301f662f6067eec7875b69dec9f2f",
+          "run_sha256": "f2de4419934133276b9b8cd03fd0be78950af58ac2355989d4ed3e59594cc6d3",
+          "collapse": null,
+          "device": "1",
+          "pid": 301,
+          "node": "fixture"
+        }
+      ]
+    },
+    "P1-k8-s102": {
+      "submissions": 0,
+      "requeues": 0,
+      "technical_failures": 0,
+      "whole_reruns": 0,
+      "selected": null,
+      "status": "missing",
+      "attempts": []
+    }
+  },
+  "missing_by_k": {
+    "1": [
+      102
+    ],
+    "8": [
+      102
+    ]
+  },
+  "asymmetric_missing": false,
+  "rejected": {
+    "formal promotion": "SYNTHETIC register cannot authorize Stage-2",
+    "mid-run resume": "Stage-2 resume or missing fresh-start declaration",
+    "register mid-run resume": "Stage-2 resume or missing fresh-start declaration",
+    "second launch": "expected one Stage-2 start and one terminal",
+    "register second launch": "expected one Stage-2 start and one terminal",
+    "second paired launch": "expected one Stage-2 start and one terminal",
+    "register second paired launch": "expected one Stage-2 start and one terminal",
+    "metrics.jsonl swap": "bad pool k",
+    "metrics.jsonl rewrite": "Stage-2 chain mismatch at 25",
+    "metrics.jsonl drop": "bad pool step",
+    "metrics.jsonl duplicate": "bad pool step",
+    "metrics.jsonl line ending": "Stage-2 chain mismatch at 25",
+    "reward_samples.jsonl swap": "bad pool rollout",
+    "reward_samples.jsonl rewrite": "Stage-2 chain mismatch at 25",
+    "reward_samples.jsonl drop": "bad pool sample",
+    "reward_samples.jsonl duplicate": "bad pool sample",
+    "reward_samples.jsonl line ending": "Stage-2 chain mismatch at 25",
+    "foreign checkpoint": "Stage-2 chain mismatch at 8",
+    "technical review omitted": "e401 external inventory or file digest mismatch",
+    "self-signed technical review omitted": "wrong independent e401 register ID or schema",
+    "failure evidence omitted": "e401 external inventory or file digest mismatch",
+    "self-signed failure evidence omitted": "wrong independent e401 register ID or schema",
+    "wrong card": "e401 external inventory or file digest mismatch",
+    "self-signed wrong card": "wrong independent e401 register ID or schema",
+    "early batch": "e401 external inventory or file digest mismatch",
+    "self-signed early batch": "wrong independent e401 register ID or schema",
+    "replacement link": "e401 external inventory or file digest mismatch",
+    "self-signed replacement link": "wrong independent e401 register ID or schema",
+    "restarted cursor": "e401 external inventory or file digest mismatch",
+    "self-signed restarted cursor": "wrong independent e401 register ID or schema",
+    "prefix deleted": "wrong independent e401 register ID or schema",
+    "suffix deleted": "wrong independent e401 register ID or schema",
+    "reordered": "wrong independent e401 register ID or schema"
+  },
+  "writer": "832dd3f904ebe845861049758bddb5e9f89ca747",
+  "exact_original_bytes": true
+}

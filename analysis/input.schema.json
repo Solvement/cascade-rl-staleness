@@ -16,7 +16,7 @@
         "premerge_to_reload_max_abs":{"type":"number","minimum":0}
       }
     },
-    "kind": {"enum": ["SYNTHETIC", "EXPERIMENT"]},
+    "kind": {"enum": ["SYNTHETIC", "EXPERIMENT", "HISTORICAL"]},
     "s1_id": {"$ref": "#/$defs/id"},
     "cache_id": {"$ref": "#/$defs/id"},
     "kl_domains": {"const": ["math","if"]},
@@ -43,6 +43,27 @@
   "allOf":[
     {
       "if":{"properties":{"kind":{"const":"EXPERIMENT"}}},
+      "then":{"required":["continuity"],"properties":{
+        "schema":{"const":"cascade-balanced-e352-1"},
+        "continuity":{"type":"object","required":["schema","head","pilot","main"],"properties":{
+          "schema":{"const":"cascade-continuity-e401"},"head":{"$ref":"#/$defs/hash"},
+          "pilot":{"$ref":"#/$defs/phase","required":["snapshot_id"]},"main":{"$ref":"#/$defs/phase"}
+        }},
+        "stage2_protocol":{"required":["continuity","training_definition","evaluation_plan","p1_evidence"],
+          "properties":{"continuity":{"const":"e401"},"p1_evidence":{"type":"object",
+            "required":["protocol_id","register_id","snapshot_id","stage1_id","s1_source_id","baseline","cells"],
+            "properties":{"cells":{"type":"array","minItems":4,"maxItems":4,"items":{"$ref":"#/$defs/selection"}}}}}},
+        "runs":{"items":{"required":["attempt_id","cell_id","terminal_id"],"properties":{
+          "attempt_id":{"$ref":"#/$defs/hash"},"cell_id":{"$ref":"#/$defs/hash"},"terminal_id":{"$ref":"#/$defs/hash"},
+          "execution":{"required":["attempt_id","cell_id","resume"],"properties":{"resume":{"type":"null"}}},
+          "evals":{"items":{"properties":{"eval_evidence":{"$ref":"#/$defs/selection"},
+            "kl_evidence":{"$ref":"#/$defs/selection"}}}}
+        }}}
+      }},
+      "else":{"not":{"required":["continuity"]}}
+    },
+    {
+      "if":{"properties":{"kind":{"enum":["EXPERIMENT","HISTORICAL"]}}},
       "then":{"properties":{
         "schema":{"not":{"const":"cascade-v2.1-1"}},
         "stage2_protocol":{"properties":{"kind":{"const":"EXPERIMENT"}}}
@@ -78,7 +99,7 @@
       "else":{"properties":{"math_pool":false,"pool_history":false,"stage2_protocol":{"properties":{"math_pool":false}}}}
     },
     {
-      "if":{"properties":{"schema":{"const":"cascade-balanced-e352-1"},"kind":{"const":"EXPERIMENT"}}},
+      "if":{"properties":{"schema":{"const":"cascade-balanced-e352-1"},"kind":{"enum":["EXPERIMENT","HISTORICAL"]}}},
       "then":{
         "properties":{"pool_history":{"$ref":"#/$defs/producerPool","properties":{"kind":{"const":"OBSERVED"}}},
                       "runs":{"items":{"required":["run_sha256"]}}},
@@ -113,7 +134,7 @@
       }}
     },
     {
-      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1","cascade-balanced-e352-1"]},"kind":{"const":"EXPERIMENT"}}},
+      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1","cascade-balanced-e352-1"]},"kind":{"enum":["EXPERIMENT","HISTORICAL"]}}},
       "then":{"required":["protocol_id","stage2_protocol"],"properties":{
         "stage2_protocol":{"required":["s1_source_id"],"properties":{"s1_source_id":{"$ref":"#/$defs/hash"}}},
         "merge":{
@@ -188,6 +209,14 @@
     }
   },
   "$defs": {
+    "phase":{"type":"object","required":["protocol_id","register_id","cells","missing_by_k","asymmetric_missing"],
+      "properties":{"protocol_id":{"$ref":"#/$defs/hash"},"register_id":{"$ref":"#/$defs/hash"},
+        "snapshot_id":{"$ref":"#/$defs/hash"},"asymmetric_missing":{"type":"boolean"},
+        "cells":{"type":"object","additionalProperties":{"type":"object",
+          "required":["attempts","status","selected","technical_failures","whole_reruns","submissions","requeues"]}}}},
+    "selection":{"type":"object","required":["cell_id","attempt_id","terminal_id","register_id","snapshot_id"],
+      "properties":{"cell_id":{"$ref":"#/$defs/hash"},"attempt_id":{"$ref":"#/$defs/hash"},
+        "terminal_id":{"$ref":"#/$defs/hash"},"register_id":{"$ref":"#/$defs/hash"},"snapshot_id":{"$ref":"#/$defs/hash"}}},
     "s1Base":{"const":"8922df67227a992c8624e60442f0b455a7a7e5804de384861f931e0d77025b85"},
     "s1Exit":{
       "type":"object","required":["job_id","state","exit_code"],"additionalProperties":false,

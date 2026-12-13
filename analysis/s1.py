@@ -44,6 +44,11 @@ class S1Files:
     sacct: Path
     log: Path
     candidate: Path
+    archive: bool = False
+    manifest: Path | None = None
+    ledger: Path | None = None
+    head: Path | None = None
+    pilot: Path | None = None
 
 
 def add_source_args(parser):
@@ -54,14 +59,44 @@ def add_source_args(parser):
     )
     group.add_argument("--s1-sacct", type=Path, help="archived accounting records")
     group.add_argument("--s1-log", type=Path, help="archived process log")
+    stage2 = parser.add_argument_group("Stage-2 continuity (offline files)")
+    stage2.add_argument(
+        "--stage2-manifest", type=Path, help="original E0 manifest for replay"
+    )
+    stage2.add_argument(
+        "--stage2-ledger", type=Path, help="independent Stage-2 archive"
+    )
+    stage2.add_argument(
+        "--stage2-head-file",
+        type=Path,
+        help="independently retained latest snapshot ID",
+    )
+    stage2.add_argument(
+        "--pilot-protocol", type=Path, help="separately frozen pre-P1 configuration"
+    )
+    stage2.add_argument(
+        "--archive",
+        action="store_true",
+        help="pre-e401 replay only, output labeled HISTORICAL",
+    )
 
 
 def source_files(args, candidate):
     fields = args.s1_source_id_file, args.s1_run, args.s1_sacct, args.s1_log
-    if not any(fields):
+    archives = (
+        args.stage2_manifest,
+        args.stage2_ledger,
+        args.stage2_head_file,
+        args.pilot_protocol,
+    )
+    if not any(fields) and not any(archives):
         return None
     require(all(fields) and candidate is not None, "incomplete S1 source arguments")
-    return S1Files(*fields, candidate.parent)
+    require(
+        not args.archive or not any(archives),
+        "cannot combine historical replay with Stage-2 verification",
+    )
+    return S1Files(*fields, candidate.parent, args.archive, *archives)
 
 
 def independent_id(files, roots):

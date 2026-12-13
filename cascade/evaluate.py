@@ -87,8 +87,11 @@ def evaluate(args):
     if formal and (not args.model or args.step is None or args.limit is not None or args.chat_template):
         raise ValueError("Formal evaluation requires uncropped benchmarks and the native template")
     model = local_model(args)
+    continuity = {}
     if formal:
         require_stage1(model, args.stage1_id, args.adapter, args.step)
+        from cascade.continuity import evaluation_identity
+        continuity = evaluation_identity(args.adapter, args.step)
     template = args.chat_template.read_text(encoding="utf-8") if args.chat_template else None
     datasets = {}
     for benchmark in dict.fromkeys(args.benchmarks):
@@ -122,11 +125,15 @@ def evaluate(args):
     if formal:
         panel = verify_inputs(args, manifest, datasets, os.environ["CASCADE_S1_SOURCE_ID"])
         binding["s1_source_id"] = os.environ["CASCADE_S1_SOURCE_ID"]
+        binding.update(continuity)
     if getattr(args, "reuse_panel", None):
         if not panel["panel_complete"]:
             raise ValueError("Only a full panel can assemble evaluation parts")
         reused = read_parts(args, datasets, panel, binding["s1_source_id"], adapter_id(args.adapter),
                             score_response, final_answer)
+        if continuity and any(any(row.get(k) != v for k, v in continuity.items())
+                              for rows, _ in reused.values() for row in rows):
+            raise ValueError("Evaluation shard belongs to a different selected attempt")
     if datasets.keys() - reused.keys():
         engine = VLLM(model, args.adapter, max_model_len=args.max_model_len,
                       gpu_memory_utilization=args.gpu_memory_utilization, seed=args.seed)
@@ -170,7 +177,7 @@ def evaluate(args):
 
     accuracies = [record["accuracy"] for record in metrics.values()]
     summary = {
-        **panel, "formal": formal and panel["panel_role"] != "partial",
+        **panel, **continuity, "formal": formal and panel["panel_role"] != "partial",
         "traces_sha256": file_sha256(args.output_dir / "traces.jsonl"),
         "step": getattr(args, "step", None), "batch_size": args.batch_size,
         "s1_source_id": os.environ["CASCADE_S1_SOURCE_ID"] if formal else None,

@@ -171,3 +171,29 @@ The two uninterrupted runs agreed on the recorded training statistics through up
 The paired resume used the verified Full-1 checkpoint 8. Before step 9 the live adapter, optimizer, scheduler, Python, NumPy, CPU and CUDA RNG states, rollout boundary, policy state and prompt IDs all matched Full-1. Step 9 request seeds were 100000812–100000875 in both cases. All step 9 recorded training statistics agreed, and all 128 requests through step 10 matched on prompt, seed, generated tokens, text and reward. The first visible deviation was again a grad norm. Neither comparison contained a different reward for matching text. At step 16 both comparisons showed unequal adapter and optimizer hashes with equal scheduler, random state and rollout hashes. No native vLLM generator-state dump or per-kernel trace was captured. The control demonstrates variation without a restart, and cannot exclude an additional recovery defect.
 
 Stored SHA-256 values are `8978b2ba1fdad3026e17999d1d7aafc5ed59407b2fae62854304950215bcf7c4` for the job log, `d2d8de9be537665357b1857bbc6392c10856ba05875d32ac6ed6b9e76884f374` for the device trace, `9a9c54ed48638a6e8a3475ca9aef24be7563ed64bae48747d67b6ed1141e41f3` for the original comparison, and `c783feeda140c66bd3600d2b541379463b7acc27762b72fd9e41f0db36711ff6` for the supplement. The latter can be reproduced with `python hpc/twin_observed.py runs/twins` in the original comparison tree after termination. It excludes timing, throughput and memory fields from equality checks. Retain the private traces in place.
+
+## 76595 application evidence before accounting
+
+On 13 December at 06:50 UTC the owner dashboard reported Completed after 01:59:50. One batch banner recorded zero restarts. Both V0 pools closed with zero outstanding allocations. There was one application start, no resume, one complete event and a matching final execution record. The raw Slurm allocation and step outcomes must still be reconciled. Never promote a model on these application observations alone.
+
+The original seed-100 prompt order, raw group and exposure IDs, targets, metrics and rewards agree across 96 finite updates, 768 groups and 6,144 completions. The first 512 response bytes match the prior blind selection archive. There were 190 groups with differing rewards and 3,415 positive responses. The update clocks total 6,963.93 s, with mean 72.54 s and median 78.39 s. The process clock spans 7,115.36 s. Generated and consumed tokens each total 2,332,534, with throughput 334.95 tokens/s on the update clocks or 471.79 tokens/s in generation. The one-second device trace peaked at 18,130 MiB. This discrete series can miss transient peaks. Framework peak allocated and reserved memory were 17.60 and 18.35 GiB. The disabled-adapter check matched the original base.
+
+The 12 checkpoint directories each listed 17 files. All 12 original metadata records and trainer states showed the expected step and target of 96. The complete final checkpoint was copied through Files, including its 392 finite adapter tensors, 392 optimizer counters at 96 and scheduler at 96. Its rollout buffer was empty. Early copies of two still-downloading files were isolated and excluded. The completed copies matched the downloaded files byte for byte. The adapter digest matched its training record. The earlier eleven checkpoints still need full byte-level verification on Burst.
+
+| Private file or canonical digest | SHA-256 |
+|---|---|
+| Local inventory of 68 files before accounting | `f91a4de8385dbdab486c34160979cb2624c43bcb7304ae100b4381a9b679d9a1` |
+| Checkpoint 96 file map | `8c4466c92526525bf3b164c0494db69e24b2a85684574b10d43d762b369379d9` |
+| Adapter | `4aa00aae783ba8f48e88c1896526c41bfdcf5329f091e0c51752c521b9443717` |
+| Job log | `129ed2a8e5bea9d5ab0ab2e71eb73eafee75250610e8e6d4137ab4081b7613bd` |
+| Device trace | `fc9e96f4a8dd8aad655b5b18a21958de61bbe2d9c63b0fce0ca30b7f6b9109bb` |
+| Metrics | `0eb9051599f9a47f4d215cebb254a021a19e76acc56d0fb54b2d95d9d27e43b5` |
+| Reward samples | `c39a6ac4e3ced8b2acc85e60e6dd73a0157c74ed7ef4a8ab9d34374fc31a1164` |
+
+Replacing only the postscript predicate after training affected 25 of 31 applicable groups. Of 248 responses, 136 changed from zero to one, none from one to zero, 20 remained zero and 92 remained one. Thirteen groups went from variable to constant and none in reverse. This is a local sensitivity check using unchanged text. Neither training nor the benchmark checker changed.
+
+By 06:55 UTC B0 76368 had logged 541 SFT greedy writes across 17 batches, 1,396,085 generated tokens and 16,287.54 s of generation and scoring. The longest batch took 990.24 s. Startup took 136.75 s for SFT and 128.30 s for RLHF. Each stage reported 145,344 KV token slots. The next stage had started. This is an operational count pending independent batch replay.
+
+At 07:08 UTC the unchanged S1 training verifier had reproduced all 6,144 replacement rewards (2,729 negative and 3,415 positive). This checks code reproducibility only. The independent model blind verdicts and the postscript sensitivity check answer separate questions.
+
+B0 76368 started IFRL greedy at 07:06:48 UTC. The first 34 archived batches match the campaign, templates, prompt order, per-batch hashes, timing rows and token counts. SFT ended 504 responses with EOS 151645 and 37 at the context limit. RLHF ended all 541 with EOS and took 762.70 s for 264,271 completion tokens, with a longest batch of 120.46 s. Neither stage emitted PAD 151643. The [strict replay audit](ifeval-20261213.md) records a separate failure in the SFT instruction bits. Do not sign off on export or treat these operational totals as avg@8.

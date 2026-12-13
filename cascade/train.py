@@ -17,7 +17,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, set_seed
 from trl import GRPOConfig, GRPOTrainer
 from trl.trainer.grpo_trainer import RepeatSampler
 
-from cascade import lag_metrics
+from cascade import continuity, lag_metrics
 from cascade.protocol import STAGE2, validate_stage2
 from cascade.provenance import require_stage1
 from cascade.provenance import QWEN, checkpoint_record, content_id, execution, model_fingerprint, require_pinned_source
@@ -102,7 +102,11 @@ def rewind_jsonl(path, step):
 
 
 class CascadeTrainer(GRPOTrainer):
-    def __init__(self, *args, run_spec, reference_probe=None, model_source=None, **kwargs):
+    def __init__(self, *args, run_spec, reference_probe=None, model_source=None, journal=None, **kwargs):
+        self.journal = journal
+        if run_spec.get("stage") in STAGE2 or "math_pool" in run_spec:
+            if journal is None or run_spec.get("attempt_id") != journal.attempt:
+                raise ValueError("Missing registered continuous training attempt")
         # Keep the 0.18.1 Trainer, optimizer, and dataloader. Its vLLM constructor
         # has no sleep support and its rollout drops sampler log probabilities.
         super().__init__(*args, **kwargs)
@@ -365,6 +369,8 @@ class CascadeTrainer(GRPOTrainer):
                     "completion": completion,
                     "reward": reward,
                 }
+                if self.journal:
+                    sample["attempt_id"] = self.journal.attempt
                 output.write(json.dumps(sample, ensure_ascii=False, allow_nan=False) + "\n")
         return {
             "generated_at": generated_at,
@@ -376,6 +382,8 @@ class CascadeTrainer(GRPOTrainer):
         }
 
     def _prepare_inputs(self, inputs):
+        if self.journal and self.journal.previous is None:
+            self.journal.begin(continuity.initial_state(self))
         cycle_microsteps = self.cycle_steps * self.accumulation
         offset = self._step % cycle_microsteps
         if self._step % self.accumulation == 0:
@@ -494,8 +502,13 @@ class CascadeTrainer(GRPOTrainer):
             key: None if isinstance(value, float) and not math.isfinite(value) else value
             for key, value in self.state.log_history[-1].items()
         }
-        with self.metrics_path.open("a", encoding="utf-8") as output:
-            output.write(json.dumps(row, allow_nan=False) + "\n")
+        if self.journal:
+            row["attempt_id"] = self.journal.attempt
+        raw = (json.dumps(row, allow_nan=False) + "\n").encode()
+        with self.metrics_path.open("ab") as output:
+            output.write(raw)
+        if self.journal:
+            self.journal.metric(step, raw)
         self._step_started = None
 
     def _save_checkpoint(self, model, trial):
@@ -510,8 +523,12 @@ class CascadeTrainer(GRPOTrainer):
         temporary = checkpoint / f"{ROLLOUT_STATE}.tmp"
         torch.save({"spec": self.run_spec, "step": step, "buffer": buffer}, temporary)
         temporary.replace(checkpoint / ROLLOUT_STATE)
+        if self.journal:
+            self.journal.seal(step)
 
     def _load_from_checkpoint(self, resume_from_checkpoint, model=None):
+        if self.run_spec.get("stage") in STAGE2 or "math_pool" in self.run_spec:
+            raise ValueError("Continuous training cannot load a checkpoint")
         payload = read_rollout_state(Path(resume_from_checkpoint), self.run_spec, self.cycle_steps)
         buffer = payload["buffer"]
         if buffer is not None:
@@ -616,7 +633,9 @@ def parse_args(argv=None):
     parser.add_argument("--learning-rate", type=float, default=1e-5)
     parser.add_argument("--vllm-memory", type=float, default=0.30, help="Fraction of GPU memory reserved for vLLM")
     args = parser.parse_args(argv)
-    if args.stage in STAGE2 and not all((args.model, args.stage1_id, args.protocol, args.protocol_id)):
+    if continuity.continuous(args) and (args.resume or os.getenv("RESUME", "0") != "0"):
+        parser.error("Continuous training cannot resume")
+    if continuity.continuous(args) and not all((args.model, args.stage1_id, args.protocol, args.protocol_id)):
         parser.error("Stage 2 requires --model, --stage1-id, --protocol and --protocol-id")
     if args.repeat and args.k != 8:
         parser.error("--repeat requires --k 8")
@@ -702,6 +721,11 @@ def main(argv=None):
         elif args.stage not in STAGE2:
             raise ValueError("Require explicit math training stage")
         pool = check_run(args, protocol)
+    journal = None
+    if continuity.continuous(args):
+        if protocol is None:
+            protocol = json.loads(args.protocol.read_bytes())
+        journal = continuity.enter(continuity.cell(args, protocol), args.output)
     if int(os.environ.get("WORLD_SIZE", "1")) != 1 or torch.cuda.device_count() != 1:
         raise SystemExit("Expose one CUDA GPU and run one training process")
     if not torch.cuda.is_bf16_supported():
@@ -743,7 +767,8 @@ def main(argv=None):
     if pool is not None:
         if data_hash != pool["pool_sha256"]:
             raise ValueError("Training pool changed during initialization")
-        run_spec.update(math_pool=pool, reference_model_id=args.stage1_id,
+        run_spec.update(math_pool=pool, reference_model_id=args.stage1_id, attempt_id=journal.attempt,
+                        cell_id=journal.reg["cell_id"], protocol_id=args.protocol_id,
                         s1_source_id=os.environ["CASCADE_S1_SOURCE_ID"])
     if resume is not None:
         last_step = int(resume.name.removeprefix("checkpoint-"))
@@ -761,15 +786,19 @@ def main(argv=None):
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "run.json").write_text(json.dumps(run_spec, indent=2) + "\n", encoding="utf-8")
     with execution(args.output, run_spec, args.steps, resume):
-        train_policy(args, tokenizer, device, config, model_source, dataset, reward, run_spec, resume)
+        train_policy(args, tokenizer, device, config, model_source, dataset, reward, run_spec, resume, journal)
         if latest_checkpoint(args.output).name != f"checkpoint-{args.steps}":
             raise RuntimeError("Training returned without the requested endpoint checkpoint")
         with (args.output / METRICS).open(encoding="utf-8") as stream:
             totals = lag_metrics.by_lag(json.loads(line) for line in stream)
         (args.output / "lag_metrics.json").write_text(json.dumps(totals, indent=2) + "\n", encoding="utf-8")
+        if journal:
+            journal.finish()
 
 
-def train_policy(args, tokenizer, device, config, model_source, dataset, reward, run_spec, resume):
+def train_policy(args, tokenizer, device, config, model_source, dataset, reward, run_spec, resume, journal=None):
+    if continuity.continuous(args) and (resume is not None or not journal):
+        raise ValueError("Expected a fresh registered attempt")
     samples = [] if args.full else reference_batches(tokenizer, device, args.prompt_length)
     model, reference_probe = load_policy(model_source, args.full, samples, device)
     trainer = CascadeTrainer(
@@ -781,6 +810,7 @@ def train_policy(args, tokenizer, device, config, model_source, dataset, reward,
         train_dataset=dataset,
         processing_class=tokenizer,
         run_spec=run_spec,
+        journal=journal,
     )
     from cascade.v0_cleanup import train_and_close
     train_and_close(trainer, resume)

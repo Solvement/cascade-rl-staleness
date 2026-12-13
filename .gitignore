@@ -11,6 +11,7 @@ hf-cache/
 /.venv-*/
 /data/
 /logs/
+/evidence/
 /tmp/
 /nltk_data/
 /.cache/

@@ -40,6 +40,7 @@ def scope(benchmarks, step, stage=None):
 
 
 def check_header(meta, benchmarks, step, stage):
+    require("fixture" not in meta, "fixture cannot authorize a formal panel")
     label = scope(benchmarks, step, stage)
     roles = ("full", "matched") if label == "full" else ("cadence",)
     require(

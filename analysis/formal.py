@@ -12,6 +12,7 @@ from .s1 import verify_source
 
 SOURCE_ID = "8922df67227a992c8624e60442f0b455a7a7e5804de384861f931e0d77025b85"
 panel_scope = panels.scope
+SELECTION = ("attempt_id", "cell_id", "terminal_id", "register_id", "snapshot_id")
 
 
 def source_join(obj, expected, *, required=True):
@@ -173,6 +174,9 @@ def check_evidence(
 
 def evidence(summary, ref=None):
     result = {f: summary.get(f) for f in ("formal", "step", "adapter_id")}
+    for key in SELECTION:
+        if key in summary:
+            result[key] = summary[key]
     if ref is None:
         result["model_id"] = summary.get("model_id")
         result["s1_source_id"] = summary.get("s1_source_id")

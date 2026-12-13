@@ -1,9 +1,6 @@
-"""SYNTHETIC characterization of current Stage-2 provenance. No new admission rule.
+"""SYNTHETIC pre-e401 counterexamples. Historical replay cannot be promoted."""
 
-These are counterexamples for a potential future continuity requirement. They
-describe the current behavior, not a proposal to accept spliced observations.
-"""
-
+from dataclasses import replace
 from hashlib import sha256
 from importlib.util import find_spec
 from itertools import combinations
@@ -132,13 +129,22 @@ class SyntheticStage2History(TestCase):
     def run_cell(self, rows):
         lines(self.folder / "metrics.jsonl", rows)
         doc = convert(self.case.path, s1_files=self.case.files)
+        self.assertEqual(doc["kind"], "HISTORICAL")
         self.assertEqual(doc["schema"], pool.EXPORT)
         result = analyze(doc, s1_files=self.case.files)
+        self.assertEqual(result["kind"], "HISTORICAL")
+        current = replace(self.case.files, archive=False)
+        with self.assertRaisesRegex(ValueError, "resume|one Stage-2 start|e401"):
+            convert(self.case.path, s1_files=current)
+        with self.assertRaisesRegex(ValueError, "e401"):
+            analyze(dict(doc, kind="EXPERIMENT"), s1_files=current)
         self.assertEqual(result["H1"]["status"], "unavailable")
         if find_spec("matplotlib"):
             from .figure import display_data
 
             display_data(result, s1_files=self.case.files)
+            with self.assertRaisesRegex(ValueError, "e401"):
+                display_data(dict(result, kind="EXPERIMENT"), s1_files=current)
         run = next(r for r in result["runs"] if r["present"])
         return doc, run
 

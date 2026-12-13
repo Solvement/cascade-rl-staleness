@@ -163,6 +163,7 @@ class SyntheticFormal(unittest.TestCase):
             run / "s1-terminal.sacct",
             root / "logs" / "900001.out",
             root,
+            archive=True,  # Pre-e401 synthetic producer, never evidence of continuity.
         )
         path = self.path = make(root)
         spec = json.loads(path.read_text())

@@ -135,8 +135,11 @@ def score_checkpoint(args):
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     model = Path(metadata["model"])
     fingerprint = model_fingerprint(model)
+    continuity = {}
     if formal:
         require_stage1(model, args.stage1_id, args.current_adapter, args.step, fingerprint)
+        from cascade.continuity import evaluation_identity
+        continuity = evaluation_identity(args.current_adapter, args.step)
         if metadata.get("s1_source_id") != os.environ["CASCADE_S1_SOURCE_ID"]:
             raise ValueError("KL bank belongs to a different S1 execution")
         if args.current_adapter:
@@ -179,7 +182,7 @@ def score_checkpoint(args):
             metrics[domain].update(domain=domain, s1_source_id=metadata["s1_source_id"],
                                    bank_id=metadata["domain_banks"][domain]["bank_id"])
     summary = {
-        "schema": "cascade-kl-v2.1", "adapter_id": adapter_id(args.current_adapter),
+        **continuity, "schema": "cascade-kl-v2.1", "adapter_id": adapter_id(args.current_adapter),
         "startup_seconds": ready - started, "scoring_seconds": perf_counter() - ready,
         "reference": metadata, "timing": phases, "formal": formal,
         "s1_source_id": metadata["s1_source_id"] if formal else None,

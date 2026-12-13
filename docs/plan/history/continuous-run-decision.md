@@ -17,5 +17,5 @@ Decisions:
 
 Pending (not done):
 - Engineering investigation and final admission (review aae0c99 §5.1 blocks A1-A3).
-- Twin evaluation: endpoint missing (both runs ended at step 16; steps 8 and 16 saved). Step-16 substitute is an open owner decision (e402). No new training runs.
+- Twin evaluation: resolved 2026-12-13 (owner): evaluate the step-16 checkpoints of Full-1 and Full-2, early divergence only, diagnostic only, no new training. See `ifeval-letters-twin-decision.md`.
 - P1 stays paused.

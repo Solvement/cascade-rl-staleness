@@ -11,6 +11,9 @@
 #SBATCH --output=logs/%j.out
 set -euo pipefail
 echo "Job $SLURM_JOB_ID $SLURM_JOB_NAME node=$(hostname) restarts=${SLURM_RESTART_COUNT:-0} $(date -u)"
+if [[ -n ${CASCADE_ATTEMPT:-} ]]; then
+    python3 -m cascade.continuity batch
+fi
 if [[ $SLURM_JOB_NAME == E0-diagnostics && ${SLURM_RESTART_COUNT:-0} != 0 ]]; then
     echo "Refusing a restarted G0 allocation before device or container startup" >&2
     exit 2
@@ -29,4 +32,9 @@ nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu --format=csv,nohead
 monitor=$!
 trap 'kill "$monitor" 2>/dev/null || true' EXIT
 export OMP_NUM_THREADS=4 VLLM_NO_USAGE_STATS=1
-bash hpc/container.sh gpu "$@"
+rc=0
+bash hpc/container.sh gpu "$@" || rc=$?
+if [[ -n ${CASCADE_ATTEMPT:-} ]]; then
+    python3 -m cascade.continuity exit "$rc"
+fi
+exit "$rc"

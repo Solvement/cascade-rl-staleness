@@ -15,7 +15,8 @@ case "$stage" in
   G0)
     steps=16; seed=42
     [[ $k == 1 || $k == 8 ]] || exit 2
-    extra+=(--model "${MODEL:?Set the merged S1 model}" --stage1-id "${PI1_ID:?Frozen reloaded S1 ID}") ;;
+    extra+=(--model "${MODEL:?Set the merged S1 model}" --stage1-id "${PI1_ID:?Frozen reloaded S1 ID}"
+            --protocol "${PROTOCOL:?Frozen G0 JSON}" --protocol-id "${PROTOCOL_ID:?Frozen ID}") ;;
   S1)
     steps=96; seed=100; k=1; domain=if; data=data/if_train.jsonl
     source_model=$(bash hpc/qwen.sh)
@@ -46,7 +47,7 @@ esac
 batch=${BATCH:-8}
 [[ $batch =~ ^(8|16|32)$ ]] || exit 2
 if [[ $domain == math ]]; then
-    [[ $batch == 8 ]] || exit 2
+    [[ $batch == 8 && ${RESUME:-0} == 0 ]] || exit 2
     extra+=(--pool-revision e352)
 fi
 name=${RUN_NAME:-v22-${stage}-k${k}-s${seed}-b${batch}}
@@ -67,28 +68,36 @@ cmd=(sbatch "${restart[@]}" --parsable --job-name="$name" --time="$walltime"
 printf '%q ' "${cmd[@]}"; echo
 [[ ${2:-} == --run ]] || exit 0
 [[ $SLURM_JOB_PARTITION == n2c48m24 && -s env.ext3 && -s $data ]] || exit 2
+mkdir -p logs runs
+queue=$(squeue --noheader --user="$USER" --name="$name" --format=%i)
+[[ -z $queue && -z ${CASCADE_ATTEMPT:-} ]] || exit 2
 if [[ $stage == S1 ]]; then
     [[ -s $source_model/config.json && -s $source_model/model.safetensors.index.json ]] || exit 2
 fi
 if [[ $domain == math ]]; then
     [[ -s $MODEL/merge.json && ! -e $MODEL/adapter_config.json ]] || exit 2
     python3 -m hpc.verify_filter data --revision e352 --batch "$batch" --steps "$steps"
-    bash hpc/container.sh cpu python -c 'import sys
+    CASCADE_ATTEMPT=$(bash hpc/container.sh cpu python -c 'import sys,json
+from cascade.continuity import cell, register
 from cascade.train import parse_args
 from cascade.protocol import validate_stage2
 from cascade.math_pool import check_run
 from cascade.provenance import require_stage1
 a=parse_args(sys.argv[1:])
 if a.stage=="G0": require_stage1(a.model,a.stage1_id)
-check_run(a,None if a.stage=="G0" else validate_stage2(a))' "${args[@]}" "${extra[@]}"
+check_run(a,None if a.stage=="G0" else validate_stage2(a))
+print(register(cell(a,json.loads(a.protocol.read_bytes())),a.output))' "${args[@]}" "${extra[@]}")
+    [[ $CASCADE_ATTEMPT =~ ^evidence/stage2/[0-9a-f]{64}/[0-9]{6}$ ]] || exit 2
+    export CASCADE_ATTEMPT
 fi
-mkdir -p logs runs
-[[ -z $(squeue --noheader --user="$USER" --name="$name" --format=%i) ]] || exit 2
 if [[ ${RESUME:-0} == 1 ]]; then
     compgen -G "$out/checkpoint-*/cascade_rollout.pt" >/dev/null || exit 2
-else
+elif [[ $domain != math ]]; then
     mkdir "$out" || { echo "Choose a fresh RUN_NAME or RESUME=1." >&2; exit 2; }
 fi
 id=$("${cmd[@]}")
 echo "Submitted $id"
+if [[ $domain == math ]]; then
+    python3 -m cascade.continuity bind "${id%%;*}"
+fi
 printf '%s\t%s\t%s\n' "${id%%;*}" "$name" "$(date -u +%FT%TZ)" >> logs/submissions.tsv

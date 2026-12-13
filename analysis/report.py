@@ -226,7 +226,10 @@ def sensitivity(doc, main, pairs, full):
 
 
 def analyze(doc, *, s1_files=None):
-    runs, pool_audit = read_with_pool(doc, s1_files=s1_files)
+    return _summarize(doc, *read_with_pool(doc, s1_files=s1_files))
+
+
+def _summarize(doc, runs, pool_audit):
     plan = doc.get("plan")
     levels = plan["gain_levels_pp"] if plan else None
     main = [r for key, r in runs.items() if key[0] == "I1"]
@@ -318,9 +321,11 @@ def analyze(doc, *, s1_files=None):
         "H2_comparison": comparison,
         "I2": i2,
     }
-    if doc["kind"] == "EXPERIMENT":
+    if doc["kind"] in ("EXPERIMENT", "HISTORICAL"):
         report["s1_source_id"] = doc["merge"]["s1_source_id"]
         report["stage2_protocol"] = doc["stage2_protocol"]
+    if doc["kind"] == "EXPERIMENT":
+        report["continuity"] = doc["continuity"]
     if balanced:
         # R uses one new batch per eight updates. Its paired endpoint contrasts
         # describe both the repetition and the change in fresh prompt coverage.

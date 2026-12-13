@@ -493,6 +493,7 @@ class SyntheticSourceIsolation(TestCase):
             sys.executable,
             "-c",
             "from analysis.synthetic_evidence import synthetic_roster\nfrom analysis.__main__ import main\nwith synthetic_roster(): main()",
+            "--archive",
             *opts,
         ]
         subprocess.run([*synthetic, "--e0", self.path, "--output", tmp], check=True)
@@ -500,6 +501,7 @@ class SyntheticSourceIsolation(TestCase):
             subprocess.check_output([*synthetic, "--experiment-input", tmp])
         )
         self.assertEqual(report["H1"]["status"], "unavailable")
+        self.assertEqual(report["kind"], "HISTORICAL")
         self.assertEqual(report["merge"]["s1_source_id"], self.merge["s1_source_id"])
         if find_spec("matplotlib"):
             from .figure import display_data

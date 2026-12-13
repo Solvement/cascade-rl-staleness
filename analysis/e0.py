@@ -21,15 +21,16 @@ from .systems import diagnostics
 from .formal import (
     CORE,
     FULL,
+    SELECTION,
     check_merge,
     evidence,
     check_evidence,
     source_join,
 )
-from . import banks, panels as panel_contract, pool
+from . import banks, continuity, panels as panel_contract, pool
 from .s1 import file_hash
 from .records import (
-    read,
+    _read_with_pool,
     DOMAINS,
     END,
     GRID,
@@ -331,6 +332,13 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
     formal = shared.get("formal")
     panels = CORE
     if formal:
+        binding = {k: summary[k] for k in SELECTION if k in summary}
+        # Pre-e401 archived summaries have no attempt fields at all.
+        require(
+            (not binding and stage != "P1")
+            or (adapter is not None and all(sha(binding.get(k)) for k in SELECTION)),
+            "invalid evaluation snapshot binding",
+        )
         scope = panel_contract.check_header(
             summary, summary["metrics"], summary.get("step"), stage
         )
@@ -348,6 +356,10 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
             continue
         if formal:
             source_join(row, shared["s1_source_id"])
+            require(
+                {k: row[k] for k in SELECTION if k in row} == binding,
+                "evaluation trace differs from selected attempt or snapshot",
+            )
             roster.add(name, row)
         need(row, "id", "correct")
         if "response" in row:
@@ -781,6 +793,11 @@ def convert(path, *, s1_files=None):
         else:
             require("math_pool" not in config, "e352 run with archived protocol")
         seen.add(key)
+        if shared["formal"]:
+            if s1_files.archive:
+                continuity.historical(config)
+            else:
+                continuity.single_process(directory)
         stage, k, seed = key
         name = run_id(*key)
         arm = {
@@ -895,6 +912,16 @@ def convert(path, *, s1_files=None):
         if missing and arm.get("status") == "complete":
             issues.append(f"{name}: missing evaluations {missing}")
     out["missing_arms"] = [run_id(*key) for key in grid if key not in seen]
+    if shared["formal"]:
+        if s1_files.archive:
+            continuity.historical(out)
+            out["kind"] = "HISTORICAL"
+        else:
+            require(
+                amended and runs and len(out["runs"]) == len(runs),
+                "required e401 training metadata missing",
+            )
+            out["continuity"] = continuity.verify(path, spec, out, s1_files)
     if issues:
         out.update(schema="cascade-e0-partial-1", issues=issues)
     else:
@@ -908,5 +935,7 @@ def convert(path, *, s1_files=None):
             else LEGACY
         )
         if plan:
-            read(out, s1_files=s1_files)  # Check sparse brackets and normalized joins.
+            _read_with_pool(
+                out, s1_files=s1_files
+            )  # Check sparse brackets and normalized joins.
     return out

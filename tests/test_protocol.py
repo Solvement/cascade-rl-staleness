@@ -119,6 +119,11 @@ def test_stage2_fails_closed(stage, tmp_path, monkeypatch, s1_run, analysis_exch
         args.protocol = tmp_path / "balanced.json"
         options = dict(stage1_id=expected, stage1_model=tmp_path, batch=8, shared_lr=1e-5, budget_ok=True,
                        p1=pilot(), if_cadence="full")
+        with pytest.raises(ValueError, match="prior P1"):
+            freeze_balanced(args.protocol, **options)
+        # Exercise protocol/source checks independently of the e409 raw-panel replay tests.
+        monkeypatch.setattr("cascade.pilot_evidence.verify", lambda *args: {"fixture": "SYNTHETIC"})
+        monkeypatch.setattr("cascade.pilot_evidence.bound", lambda p: None)
         args.protocol_id = freeze_balanced(args.protocol, **options)
         frozen = json.loads(args.protocol.read_bytes())
         assert frozen["s1_source_id"] == meta["s1_source_id"]

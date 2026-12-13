@@ -13,6 +13,7 @@ python -m analysis.verify_balanced
 python -m analysis.verify_pool
 python -m analysis.verify_s1
 python -m analysis.verify_downstream
+python -m analysis.verify_continuity
 python -m analysis --pool-audit analysis/examples/SYNTHETIC-e352-prefix.json
 python -m analysis --demo e352 --output "$env:TEMP/SYNTHETIC-e352-report.json"
 python -m analysis --emit-fixture e352 --output "$env:TEMP/SYNTHETIC-e352-input.json"
@@ -33,7 +34,7 @@ Choose a new path each time. Without `--output` the CLI writes one JSON document
 
 Review `6a5899b` identified a failure after step 96 and after the application wrote `complete`. Job 76343 is permanently ineligible. A successful app event alone cannot establish process exit. The formal path requires an independently archived source ID and the original evidence on every conversion, read, analysis and figure import. A diagnostic copy stays ineligible after a rename. The archived v2.1 shape lacks the merge proof, so this reader accepts it only for SYNTHETIC replay. The `--archive` option still requires source evidence for v2.2 and balanced experimental data. Historical fixtures and `--e0-metrics` stay independent of this gate.
 
-Use local copies and pass the same four arguments on every invocation. The example paths are placeholders. The run directory must keep its original basename.
+Use local copies and pass the same source arguments on every invocation. The example paths are placeholders. The run directory must keep its original basename.
 
 ```powershell
 $sourceArgs = @(
@@ -42,12 +43,18 @@ $sourceArgs = @(
   '--s1-sacct', 'candidate/accounting.txt',
   '--s1-log', 'candidate/process.log'
 )
-python -m analysis --e0 candidate/manifest.json @sourceArgs --output candidate/export.json
-python -m analysis --experiment-input candidate/export.json @sourceArgs --output candidate/report.json
-python -m analysis.figure --report candidate/report.json @sourceArgs --output candidate/figure.png
+$continuity = @(
+  '--stage2-ledger', 'retained',
+  '--stage2-head-file', 'independent/latest-snapshot-id.txt',
+  '--pilot-protocol', 'retained/pilot.json'
+)
+python -m analysis --pilot-merge candidate/merge.json @sourceArgs @continuity
+python -m analysis --e0 candidate/manifest.json @sourceArgs @continuity --output candidate/export.json
+python -m analysis --experiment-input candidate/export.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity --output candidate/report.json
+python -m analysis.figure --report candidate/report.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity --output candidate/figure.png
 ```
 
-The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The last argument is the candidate directory. Logs and original paths stay out of normalized reports.
+The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate, ledger=..., head=..., pilot=..., manifest=...)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The fifth argument is the candidate directory. Logs and original paths stay out of normalized reports.
 
 The merge needs explicit JSON `diagnostic_only=false`, `adapter_sha256`, `s1_source` and `s1_source_id` alongside the existing model, base and reload evidence. The canonical ID uses the full `cascade-s1-source-v1` object and the compact sorted serialization below. It must match both the declaration and the separate freeze. The source binds the run name, job, step, base, merged model, adapter, parent and batch outcomes and five evidence digests. The checker hashes the original bytes of `run.json`, `execution.json`, accounting and log files. It hashes the compact sorted map of direct file names to byte hashes for `checkpoint-96`. It also recomputes the adapter ID from its weights and configuration. It never deserializes weights.
 
@@ -123,9 +130,81 @@ Run `python -m analysis.verify_downstream` and `python -m unittest -q analysis.t
 
 Unit tests use a separate in-memory SYNTHETIC panel contract with generated input rows and a different digest. The production CLI rejects it even with a matching test source pin. No experimental output is saved. The fixed Git objects lack the prepared benchmark data, official scorer assets and original KL holdout files. No official scoring replay, genuine replacement approval, model execution or live measurement was performed.
 
-### Stage-2 restart investigation only
+### Continuous Stage-2 training under e401 and e405
 
-The proposal in review `aae0c99` to require continuous Stage-2 runs is **unapproved**. This investigation changes no eligibility rule. Run `python -m unittest -v analysis.test_stage2_history` to reproduce the isolated SYNTHETIC counterexamples against consumer `2ee5922`. A disposable e352 archive contains simulated G0 and P1 history and one I1 cell (`k=4`, seed 5) with 144 optimizer rows and nine downstream checkpoints. The test exercises conversion, normalized reading, reporting and, with Matplotlib installed, figure validation. The other 19 I1 cells are absent. H1 remains unavailable in every case.
+The owner approved candidate A in item 6 e401. See `223f5d0:docs/plan/PLAN.md` §5.2. This evidence check grants no launch or study approval. Analysis retains the P1 grid, planned 20 I1 cells, two R and two I2 cells and existing inferential rules.
+
+The external register covers every ordinal, including failed submissions. The canonical digest uses SHA-256 of compact UTF-8 JSON with recursive key sorting, ASCII escaping and nonfinite numbers forbidden. The 17 cell fields and six attempt fields are listed in `analysis/continuity.py`. A fresh registration after a reviewed technical failure must reference the previous terminal digest. A completed run with low scores or collapsed rewards stays selected. A conflicting or unresolved record cannot justify another draw. An independent evaluation failure gives no permission to replace training.
+
+Check the raw six-column UTC accounting capture, startup log, allocation, unique PID and visible device. The only restart allowance is a same-job parent requeue before first batch entry. A two-device job needs independent process evidence for each card and matching shared terminal records. A repeated batch, launch, resumed checkpoint, omitted or foreign step fails validation. Recompute the initial-state and process binding, each metric row and each 64-line first-exposure reward block with line endings included. R reuses that block eight times. The link for each eighth update binds the map of checkpoint filenames to their original byte hashes. No optimizer or weight file is deserialized. A mismatched link cannot be fixed by replacing just the final hash.
+
+Each phase reports per-cell submissions, pre-batch requeues, reviews, whole reruns, missingness and selected attempt. The parser compares the entire normalized export to a new conversion from the original manifest and independent evidence. Plotting recreates the report and checks the supplied results before drawing the snapshot identifier. Replaying pre-e401 experimental inputs requires `--archive` at every stage, without the continuity arguments. Outputs carry `HISTORICAL`. S1, panel, bank and protocol checks still run on this path. Existing `SYNTHETIC` inputs retain their own label and statistical interpretation.
+
+**SYNTHETIC interchange.** `python -m analysis.verify_continuity` reads only local Git blobs at `832dd3f904ebe845861049758bddb5e9f89ca747`. It needs CPU PyTorch for the producer's deterministic permutation. Pass the optional path to the original `e401-test02` exchange for byte comparison. The verifier checks its independently pinned register and all 122 external files first, then recreates the example in isolation. No original files are edited. The supplied and regenerated inventories matched byte for byte.
+
+| SYNTHETIC check | Expected | Observed |
+|---|---|---|
+| Register | `aff553a33ed43b07610fe9b50b508dd3a8b1f48164fb94d5ff4c77a4aaec5647` | Exact match |
+| P1 k=1 seed 101 | BOOT_FAIL at zero steps, then full rerun | 20 allocated seconds retained, second attempt selected |
+| P1 k=8 seed 101 | One 48-step run | First attempt selected |
+| Shared job 91002 | One pre-batch requeue, two GPUs | Devices 0 and 1, PIDs 300 and 301, final DBIndex 502 |
+| Raw chains | 96 links, 6,144 reward rows, 12 checkpoints | Both tails matched, prefixes `2c46781f` and `4d4a1bf1` |
+| Changed events | Reject resume and second launches | Both writer and consumer rejected the same changed logs |
+| G0 k=8 | Two continuous waves | 16 steps checked without a checkpoint load |
+| R k=8 | 18 fresh blocks for 144 updates | 18 distinct raw-block hashes |
+
+Both seed-102 P1 cells are missing in this fixture. Its placeholder trainer states, shortened metric records and minimal checkpoints cannot establish formal eligibility. Additional I1, I2 and R fixtures exercise raw chain mechanics only. In particular the I2 example does not demonstrate the formal penalty. This exercise verifies no accelerator behavior, live scheduler, external custody, failure diagnosis, evaluation scores or actual selected model.
+
+The [saved SYNTHETIC exchange](../analysis/examples/SYNTHETIC-e401-verification.json) records 33 rejection checks. A separate 144-step test for k=4 and seed 5 substitutes only the gradient norm from step 65 onwards. The first differing raw metric byte digest breaks the chain at step 65 even though the steps, identities, rewards and terminal declaration still agree.
+
+### Independent snapshots and raw P1 evidence
+
+The original `832dd3f` writer alone cannot attest which P1 trials were used for the main freeze. It has no required `p1_evidence`. Its complete-table hash changes as attempts are added. A single current table cannot independently recover the earlier register used by an evaluation. Its technical review format has no separate algorithmic outcome terminal. The consumer therefore also requires the e409 evidence for new formal imports. It never fills missing fields from the final result.
+
+Keep the submitted manifest, held archive and independent latest snapshot ID in separate directories. In the command above `retained/runs/` holds the original attempt directories with their original basenames. Use paths to these directories for each manifest `training` entry. Keep the current external ledger at `retained/evidence/stage2/` and every frozen register and external tree at `retained/evidence/registers/<register_id>/`. The head file contains the independently retained lowercase SHA-256, optionally followed by one newline. The archive supplied by the candidate cannot attest its own freshness. Preserving the head outside the archive is essential for detecting a coordinated rollback.
+
+Each snapshot directory contains `register.json`, `external/` and `snapshot.json`. The last file contains exactly `sequence`, `register_id` and `previous_snapshot_id`. Hash that object to obtain the snapshot ID. There is no separate index. A later capture must preserve earlier attempts and their existing files. An evaluation or KL result references a snapshot already containing the selected terminal. The five fields `cell_id`, `attempt_id`, `terminal_id`, `register_id` and `snapshot_id` must agree with that selection. Verify them on every evaluation trace as well as the summary. The pre-P1 protocol must identify P1 and exclude the later P1 scores, grid and design. Use `--pilot-merge` for a standalone continuity audit. This audit does not approve training. Once the main protocol exists, its P1 snapshot must precede the main registrations and refer to the same model and independent S1 source.
+
+Include `p1_evals` in the E0 manifest as four original step-48 evaluation directories in order (1,101), (1,102), (8,101), (8,102). All paths are relative to that manifest. Retain the S1 baseline directory at `s1.evaluation`. Recompute the complete formal panels, ordered MATH-500 roster, raw hashes, matching checkpoint, adapter and training metrics before using the four gains. One additional correct answer is 0.2 pp. Independently recompute collapse from the raw 64-reward blocks and the unchanged eight-update criterion. Missing panels or mismatching gains block use of the frozen grid.
+
+Run `python -m unittest -q analysis.test_continuity analysis.test_pilot_evidence analysis.test_stage2_history` for the isolated challenges. The CPU suite passed 151 tests with no skips at the first snapshot integration. The four historical counterexamples remain reproducible only as historical results. Snapshot extension and the four P1 joins use disposable SYNTHETIC tests with no production credentials. The panel test exchanges two correct MATH-500 rows and recomputes the submitted digests. The independent ordered roster check still rejects this mutation. The 832dd3f interchange does not supply production P1 evaluations or a later e409 snapshot chain.
+
+### SYNTHETIC e409 exchange and timeout regression
+
+Run `python -m unittest -q analysis.test_e409` from the analysis root. The test requires CPU PyTorch and both pinned commits in local Git. It reconstructs `hpc.pilot_example` in disposable directories, using extended absolute paths on Windows. Each reconstruction matched the original read-only SYNTHETIC package across all 828 relative filenames and file bytes. The inventory digest hashes a map of slash-separated relative filenames to lowercase SHA-256 file digests. Object digests use SHA-256 over compact UTF-8 JSON with sorted keys, ASCII escaping and finite numbers.
+
+| Independent check | Observed value |
+|---|---|
+| Original writer | `82f169c4d1643fbdb8f540517f7ce54630a11396` |
+| Repaired writer | `c3b0bc1e9480f05975f6a6ada20fcad6f27cfbb0` |
+| Inventory | `17671a5da97699c28961464b57d68b0be231f44a5c5f15a695db71c456b11f3b` |
+| Snapshot head | `124d32ab315151ca2f9f2575d3aa9a4358ad3facd4079f221107174ac75adf91` |
+| Latest register | `512e476f34d7d611b64e59f74e8776ba9d3fec8052556541dbfe6be86094fdfa` |
+| Pilot protocol | `378a8191678a5738d15194477faef74e599c3c23dd9437ee30e70ae283fef6af` |
+| P1 evidence | `e8eb6eaf6923850d2cf1a5af7b5c3ea71fdf302c12518cc766de16c6fa5b9180` |
+
+All five focused tests passed locally. The complete CPU regression `python -m unittest discover -s analysis -t . -q` passed 156 tests without skips on Python 3.14.3.
+
+**SYNTHETIC results only.** The first snapshot held three attempts. The second preserved all three and added two. After a reviewed 20-second BOOT_FAIL on job 91001, the four cells in the order above used ordinals 2, 1, 1, 1. Jobs 91002 and 91003 each bound two distinct processes and devices after one pre-batch requeue. The consumer replayed 192 updates, 12,288 first-exposure responses and 24 checkpoint digests. Each update had 32 successes in 64 responses. For k=8, group by `first_exposure_step` because each rollout covers eight updates.
+
+The five panels contained 14,800 ordered items. Reading the SYNTHETIC answer markers independently gave 200/500 baseline and 220, 240, 260, 280 correct at step 48. Gains were 4, 8, 12 and 16 pp. Arm means of 6 and 14 gave a grid of 1.2, 2.4, 3.6, 4.8 and 6 pp. All four panels used one pilot snapshot. The consumer now rejects mixed trace identities even after rehashing, a mismatched snapshot, changed historical bytes, head rollback and reordered gate rows.
+
+**SYNTHETIC timeout differential.** The k=1 seed 102 prefix earned 32/64 on steps 1–8 and zero on steps 9–32. The eight-step sum equalled half the peak at step 12. Steps 13–32 were strictly below it. The first collapse therefore preceded the TIMEOUT.
+
+| Case | Writer and independent consumer |
+|---|---|
+| Old history | 82f169c permitted another registration. The repaired writer rejected that stored history and refused registration. The consumer rejected its missing retained prefix. |
+| Same failure under c3b0bc1 | Both computed step 32. The writer recorded `algorithm_outcome` with `first_collapse=32` and denied retry. The consumer retained the outcome without selecting it and rejected a changed step or technical relabel. |
+| Missing metrics | The repaired writer returned `unresolved` and blocked retry. The consumer rejected the incomplete evidence. |
+| Reviewed TIMEOUT after 32 updates of 32/64 | Both recognized a technical failure. Ordinal 2 linked to its reviewed predecessor. |
+
+Keep independent `failure-metrics.jsonl` and `failure-reward_samples.jsonl` copies of failed runs that produced those streams. The consumer checks them against the failed-run manifest and originals. A generic FAILED job requires corroborating execution, log and diagnosis, a matching engineering cause, revision, repair and validation bytes. A separate SYNTHETIC disposition check rejected replacement of `repair.diff`.
+
+**Scope.** The fixture uses a test-only roster and answer rule. Only the test adapter removes the fixture marker for the header comparison. The unchanged formal entry rejects the SYNTHETIC protocol and marked panel. The exchange ends with a pilot evidence packet. We tested the producer's `bound` and `p1_gate` on those values and shared S1 identifiers. It contains no signed-off main freeze, live register, original S1, official scorer assets or main trials. A live review must verify those independently. No experimental result or launch permission follows from these tests.
+
+### Historical Stage-2 investigation at 2ee5922
+
+The following observations describe the consumer before approval. Run `python -m unittest -v analysis.test_stage2_history` to reproduce the isolated SYNTHETIC counterexamples through historical replay and verify their rejection as new formal inputs. A disposable e352 archive contains simulated G0 and P1 history and one I1 cell (`k=4`, seed 5) with 144 optimizer rows and nine downstream checkpoints. The test exercises conversion, normalized reading, reporting and, with Matplotlib installed, figure validation. The other 19 I1 cells are absent. H1 remains unavailable in every case.
 
 All four investigation cases passed locally. The combined CPU regression on Python 3.14.3 passed 136 tests with no skips. All five verification commands listed above passed, including the historical E0 replay and its expected rejection of a relabelled protocol lacking the frozen source ID.
 

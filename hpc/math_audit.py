@@ -82,4 +82,9 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--batch", type=int, choices=(8, 16), required=True)
     parser.add_argument("--model-id", required=True)
-    print(json.dumps(prepare(**vars(parser.parse_args()))))
+    args = parser.parse_args()
+    from cascade.continuity import evaluation_identity
+    evidence = evaluation_identity(args.run/"checkpoint-16", 16)
+    require(args.batch == 8 and evidence["attempt_id"] and args.model_id == json.loads(
+        (args.run/"run.json").read_bytes())["model_id"])
+    print(json.dumps(prepare(**vars(args))))

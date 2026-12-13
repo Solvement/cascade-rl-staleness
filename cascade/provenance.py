@@ -52,6 +52,7 @@ def adapter_id(path):
 
 def checkpoint_record(checkpoint, step, spec):
     return {
+        **{k: spec[k] for k in ("attempt_id", "cell_id") if k in spec},
         "step": step, "adapter": str(checkpoint.resolve()), "model_id": spec.get("model_id"),
         "adapter_id": adapter_id(checkpoint),
     }
@@ -61,6 +62,7 @@ def checkpoint_record(checkpoint, step, spec):
 def execution(output, spec, steps, resume):
     """Persist the actual process outcome, even when the last logged update was successful."""
     record = {
+        **{k: spec[k] for k in ("attempt_id", "cell_id") if k in spec},
         "schema": "cascade-execution-v2.1", "adapter_root": str(output.resolve()),
         "job_id": os.environ.get("SLURM_JOB_ID"), "started_ns": time_ns(), "steps": steps,
         "resume": str(resume.resolve()) if resume else None,

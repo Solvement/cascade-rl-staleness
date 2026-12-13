@@ -10,7 +10,6 @@ from .e0 import convert, diagnostic
 from .inputs import document
 from .report import analyze
 from .synthetic import fixture
-from . import pool
 from .pool_exchange import audit_file
 from .s1 import add_source_args, source_files
 
@@ -32,12 +31,12 @@ def main():
     source.add_argument("--synthetic-input", type=Path)
     source.add_argument("--experiment-input", type=Path)
     source.add_argument(
-        "--pool-audit", type=Path, help="check de-identified e352 traces only"
+        "--pilot-merge",
+        type=Path,
+        help="audit P1 continuity against a verified merge before the main freeze",
     )
-    parser.add_argument(
-        "--archive",
-        action="store_true",
-        help="explicit replay of pre-e352 EXPERIMENT data",
+    source.add_argument(
+        "--pool-audit", type=Path, help="check de-identified e352 traces only"
     )
     source.add_argument(
         "--e0-metrics", type=Path, help="audit one diagnostic metrics JSONL"
@@ -53,14 +52,10 @@ def main():
     try:
         if args.e0:
             result = convert(args.e0, s1_files=source_files(args, args.e0))
-            if (
-                result["kind"] == "EXPERIMENT"
-                and result["schema"] != "cascade-e0-partial-1"
-            ):
-                if (result["schema"] == pool.EXPORT) == args.archive:
-                    raise ValueError(
-                        "expected e352 evidence or explicit --archive for historical replay"
-                    )
+        elif args.pilot_merge:
+            from .continuity import pilot_audit
+
+            result = pilot_audit(args.pilot_merge, source_files(args, args.pilot_merge))
         elif args.pool_audit:
             result = audit_file(document(args.pool_audit))
         elif args.e0_metrics:
@@ -74,16 +69,13 @@ def main():
             path = args.synthetic_input or args.experiment_input
             doc = document(path, keep_nonfinite=True)
             expected = "SYNTHETIC" if args.synthetic_input else "EXPERIMENT"
+            if args.archive and args.experiment_input:
+                expected = "HISTORICAL"
+                if doc.get("kind") == "EXPERIMENT":
+                    doc["kind"] = expected
             if not isinstance(doc, dict) or doc.get("kind") != expected:
                 raise ValueError(f"expected {expected} input")
             result = analyze(doc, s1_files=source_files(args, args.experiment_input))
-            if (
-                args.experiment_input
-                and (doc.get("schema") == pool.EXPORT) == args.archive
-            ):
-                raise ValueError(
-                    "expected e352 evidence or explicit --archive for historical replay"
-                )
         # Show the source label even in a truncated preview of a large report.
         payload = json.dumps(
             {"kind": result["kind"], **result}, allow_nan=False, separators=(",", ":")

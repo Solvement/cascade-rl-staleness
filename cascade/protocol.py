@@ -68,8 +68,25 @@ def check_balanced(p):
           "Failed P1 or inconsistent grid")
 
 
+def freeze_pilot(path, *, phase, stage1_id, stage1_model, evaluation_plan,
+                 shared_lr=INITIAL_LR, initial_p1=None):
+    """Independent pre-run configuration. No future pilot result or gain grid."""
+    from cascade.continuity import DEFINITION, publish
+    check(phase in ("G0", "P1") and evaluation_plan, "Pilot phase and evaluation plan required")
+    require_stage1(stage1_model, stage1_id, step=0)
+    p = dict(phase=phase, stage1_id=stage1_id, s1_source_id=os.environ["CASCADE_S1_SOURCE_ID"],
+             batch=8, shared_lr=shared_lr, cut_level=0, math_pool=descriptor(), continuity="e401",
+             evaluation_plan=evaluation_plan, training_definition=DEFINITION, frozen_at_ns=time_ns())
+    if shared_lr != INITIAL_LR:
+        check(phase == "P1" and p1_gate(initial_p1, INITIAL_LR, True).get("proposed_lr") == shared_lr,
+              "Changed pilot learning rate")
+        p["initial_p1"] = initial_p1
+    return publish(path, p)
+
+
 def freeze_balanced(path, *, stage1_id, batch, shared_lr, budget_ok, p1, if_cadence,
-                    initial_p1=None, synthetic=False, stage1_model=None):
+                    initial_p1=None, synthetic=False, stage1_model=None, training_definition=None,
+                    evaluation_plan=None):
     """Write once after G1. Keep the ID external so every protocol field is hashed."""
     gate = p1_gate(p1, shared_lr, budget_ok)
     check(gate["action"] == "eligible_for_review", "Cannot freeze before G1")
@@ -82,6 +99,15 @@ def freeze_balanced(path, *, stage1_id, batch, shared_lr, budget_ok, p1, if_cade
     else:
         require_stage1(stage1_model, stage1_id, step=0)
         p["s1_source_id"] = os.environ["CASCADE_S1_SOURCE_ID"]
+        from cascade.pilot_evidence import verify
+        p["p1_evidence"] = verify(stage1_id, p["s1_source_id"], shared_lr, p1)
+        if training_definition is None:
+            from cascade.continuity import DEFINITION
+            training_definition = DEFINITION
+        if evaluation_plan is None:
+            evaluation_plan = dict(contract="launch-contract", math_cadence=16, if_cadence=if_cadence)
+        check(training_definition and evaluation_plan, "Freeze training and evaluation plans")
+        p.update(continuity="e401", training_definition=training_definition, evaluation_plan=evaluation_plan)
     p["frozen_at_ns"] = time_ns()
     check_balanced(p)
     payload = json.dumps(p, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -106,7 +132,8 @@ def design(protocol):
 
 
 def validate_stage2(args, fingerprint=None):
-    """Called before CUDA initialization and again on every resume."""
+    """Validate the research freeze before CUDA initialization."""
+    check(not getattr(args, "resume", False) and os.getenv("RESUME", "0") == "0", "Cannot resume Stage 2")
     check(args.stage in STAGE2, "Not a Stage-2 run")
     if fingerprint is None:
         fingerprint = model_fingerprint(args.model)
@@ -126,6 +153,9 @@ def validate_stage2(args, fingerprint=None):
         decision = p1_gate(p["initial_p1"], INITIAL_LR, True)
         check(decision.get("proposed_lr") == p["shared_lr"], "Unapproved P1 shared LR")
     if args.stage != "P1":
+        if p.get("continuity") == "e401":
+            from cascade.pilot_evidence import bound
+            bound(p)
         decision = p1_gate(p["p1"], p["shared_lr"], p["budget_ok"])
         check(decision["action"] == "eligible_for_review" and decision["grid_pp"] == p["grid_pp"],
               "G1 failed or gain grid differs from frozen P1 evidence")
