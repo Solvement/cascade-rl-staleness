@@ -59,6 +59,8 @@ def test_greedy_split_and_join(tmp_path, monkeypatch, s1_run, analysis_exchange)
             return [NS(outputs=[NS(text="", token_ids=[1], stop_reason=1, finish_reason="stop")])] * len(ids)
 
     monkeypatch.setattr(ev, "VLLM", Engine)
+    # The CPU fixture never represents a sealed production Linux environment.
+    monkeypatch.setattr(ev.letters, "require_protocol", lambda root: ev.letters.identity(ev.letters.protocol(root)))
     args = NS(model=model, stage1_id=mid, step=0, formal=True, assets_dir=assets, limit=None,
               adapter=None, baseline_summary=None, gpu_memory_utilization=.85, **FROZEN["greedy"])
     args.output_dir = gate = tmp_path / "gate"

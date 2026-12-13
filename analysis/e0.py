@@ -18,6 +18,7 @@ from .design import (
     validate_protocol,
 )
 from .systems import diagnostics
+from . import ifeval
 from .formal import (
     CORE,
     FULL,
@@ -332,6 +333,8 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
     formal = shared.get("formal")
     panels = CORE
     if formal:
+        if ifeval.ID in shared or ifeval.ID in summary or ifeval.REPLAY in summary:
+            ifeval.receipt(summary, shared.get(ifeval.ID), directory=directory)
         binding = {k: summary[k] for k in SELECTION if k in summary}
         # Pre-e401 archived summaries have no attempt fields at all.
         require(
@@ -356,6 +359,10 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
             continue
         if formal:
             source_join(row, shared["s1_source_id"])
+            if name == "ifeval" and (ifeval.ID in shared or ifeval.ID in row):
+                ifeval.check_row(row, shared.get(ifeval.ID))
+            elif ifeval.ID in row:
+                ifeval.bind(row, shared.get(ifeval.ID))
             require(
                 {k: row[k] for k in SELECTION if k in row} == binding,
                 "evaluation trace differs from selected attempt or snapshot",
@@ -427,6 +434,7 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
         )
         if formal:
             source_join(metric, shared["s1_source_id"], required=False)
+            ifeval.check_mentions(shared.get(ifeval.ID), metric)
             roster.check(name, metric)
             if name in ("ifeval", "ifbench"):
                 require(
@@ -440,12 +448,18 @@ def evaluation(directory, adapter, shared, *, stage="S1"):
                 ids_sha256=pool.digest(sorted(found)),
             )
     if formal:
+        if ifeval.ID in shared:
+            require(
+                instruction_count["ifeval"] == ifeval.INSTRUCTIONS,
+                "IFEval instruction coverage differs from replay",
+            )
         require(
             file_hash(directory / "traces.jsonl") == summary["traces_sha256"],
             "evaluation traces hash mismatch",
         )
         panel = summary.get("panel")
         source_join(panel, shared["s1_source_id"], required=False)
+        ifeval.check_mentions(shared.get(ifeval.ID), panel)
         accuracies = [row["correct"] / row["n"] for row in verified.values()]
         require(
             equal_number(panel.get("mean_accuracy"), sum(accuracies) / len(accuracies))
@@ -510,6 +524,7 @@ def forward_kl(directory, adapter, shared, *, sparse=False):
     proof = {}
     if shared.get("formal"):
         source_join(summary, shared["s1_source_id"])
+        ifeval.check_mentions(shared.get(ifeval.ID), summary, ref, *metrics.values())
         require(
             summary.get("formal") is True and summary.get("roles") == banks.ROLES,
             "diagnostic or invalid KL score roles",
@@ -540,6 +555,7 @@ def run_config(path, shared, grid=GRID, plan=None):
     config = document(path)
     if shared.get("formal"):
         source_join(config, shared["s1_source_id"])
+        ifeval.check_mentions(shared.get(ifeval.ID), config)
     need(
         config,
         "stage",
@@ -661,6 +677,12 @@ def convert(path, *, s1_files=None):
                 merge, s1_files=s1_files, roots=(path.parent, merge_path.parent)
             )
             shared["s1_source_id"] = merge["s1_source_id"]
+            if not s1_files.archive and s1_files.ifeval_protocol is not None:
+                expected = ifeval.frozen(s1_files.ifeval_protocol, path.parent)
+                shared[ifeval.ID] = out[ifeval.ID] = expected
+            ifeval.check_mentions(
+                shared.get(ifeval.ID), spec, plan, out["stage2_protocol"]
+            )
             source_join(out["stage2_protocol"], shared["s1_source_id"])
             for extra in (spec, plan):
                 source_join(extra, shared["s1_source_id"], required=False)
@@ -688,6 +710,7 @@ def convert(path, *, s1_files=None):
         require(isinstance(entry, dict), f"{label}: invalid checkpoint")
         if shared["formal"]:
             source_join(entry, shared["s1_source_id"], required=False)
+            ifeval.check_mentions(shared.get(ifeval.ID), entry)
         point = {}
         for field, reader in (("evaluation", evaluation), ("kl", forward_kl)):
             if field == "kl" and not require_kl and field not in entry:
@@ -806,6 +829,7 @@ def convert(path, *, s1_files=None):
         arm.update(updates=[], evals=[])
         if shared["formal"]:
             source_join(raw, shared["s1_source_id"], required=False)
+            ifeval.check_mentions(shared.get(ifeval.ID), raw)
             arm["s1_source_id"] = config["s1_source_id"]
         if amended:
             arm.update(
@@ -921,6 +945,7 @@ def convert(path, *, s1_files=None):
                 amended and runs and len(out["runs"]) == len(runs),
                 "required e401 training metadata missing",
             )
+            require(ifeval.ID in out, "e401 runs require frozen e440 IFEval protocol")
             out["continuity"] = continuity.verify(path, spec, out, s1_files)
     if issues:
         out.update(schema="cascade-e0-partial-1", issues=issues)

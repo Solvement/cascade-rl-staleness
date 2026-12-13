@@ -15,6 +15,14 @@ At each start, clear gradients, restore buffers and Python, NumPy, PyTorch CPU a
 
 Implementation and CPU checks are in `4955637`. The diagnostic runs in an isolated directory with the training source from `7a63719`. Its output directory is single use. Neither a matching nor a differing result changes the strict failure of 76564.
 
+## e454, prerequisites for the separate control
+
+The original code for 77127 remains frozen at SHA-256 `8b2ff1d0de82002a7884e4f21207bbe71d84de7537a4efaff67c66ee3cb474b0`. Retain the report, all six JSONL files, original log, installed package versions and all parent and step records before drawing conclusions. `hpc.backward_compare` checks file hashes, index coverage, initial state and final gradient digests. Compare within each condition first. Across conditions compare the same active index under the same full denominator, recording preceding indices and omitting the accumulated gradient and aggregate norm. An identical result or a changed control, forward or loss needs review before any new allocation.
+
+The separate `hpc.fixed_control` uses two processes. Capture the old probabilities once with original settings and reject unless the entire input and each microbatch digest agree with 77127. Reuse those exact values as both old and sampling probabilities in the control. Enable deterministic algorithms without warning-only fallback, set the cuBLAS workspace to `:4096:8` before process startup, restrict SDPA to math and verify the observed operator via a CPU-side profiler. Unsupported operations fail with preserved errors. Record hook gradients in the observed dtype, manually accumulate them in order and compare every parameter at every update of the gradient buffer. Recompute the beta-zero, unit-correction numerator independently in FP64 over the recorded active log probabilities, sum all tokens with `math.fsum` and divide once by the full denominator. Record signed differences without introducing tolerances. Both conditions retain three repeats. Profiling and the changed backend can influence observations. Never infer a specific failing operator from a difference between settings.
+
+The local synthetic regression checks 32 ordered microbatches, the first active index after four preceding batches, unequal lengths, ordered gradient addition and independent loss arithmetic. It also rejects an unequal index and altered evidence. This is not a GPU result.
+
 ## Stage 2 continuity proposal pending research approval
 
 The current `hpc/submit.sh` forwards `RESUME=1`. The parser, `validate_stage2`, and checkpoint loading path in `cascade.train` permit resume with matching provenance. The execution event records start, end, job and resume fields. It does not independently anchor the content of every step. A contiguous sequence spliced after update 64 between two k=4, seed 5 runs sharing the same model, configuration and S1 source could still satisfy those checks.

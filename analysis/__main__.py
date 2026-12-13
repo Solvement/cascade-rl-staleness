@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 
-from .b0 import b0
+from .b0 import b0, rescore
 from .e0 import convert, diagnostic
 from .inputs import document
 from .report import analyze
@@ -47,10 +47,24 @@ def main():
     source.add_argument(
         "--b0", type=Path, help="summarize a strict B0 campaign manifest"
     )
+    source.add_argument(
+        "--ifeval-rescore",
+        type=Path,
+        help="check an e440 archive summary against originals",
+    )
+    parser.add_argument(
+        "--ifeval-originals", type=Path, help="retained base or B0 generation directory"
+    )
     parser.add_argument("--output", type=Path, help="new JSON file (default stdout)")
     args = parser.parse_args()
     try:
-        if args.e0:
+        if args.ifeval_rescore:
+            if args.archive or not args.ifeval_originals:
+                parser.error("e440 requires --ifeval-originals and no --archive")
+            result = rescore(
+                args.ifeval_rescore, args.ifeval_originals, args.ifeval_protocol
+            )
+        elif args.e0:
             result = convert(args.e0, s1_files=source_files(args, args.e0))
         elif args.pilot_merge:
             from .continuity import pilot_audit
@@ -61,7 +75,7 @@ def main():
         elif args.e0_metrics:
             result = diagnostic(args.e0_metrics)
         elif args.b0:
-            result = b0(args.b0)
+            result = b0(args.b0, protocol=args.ifeval_protocol, archive=args.archive)
         elif args.demo or args.emit_fixture:
             doc = fixture(args.demo or args.emit_fixture)
             result = doc if args.emit_fixture else analyze(doc)

@@ -43,7 +43,9 @@
   "allOf":[
     {
       "if":{"properties":{"kind":{"const":"EXPERIMENT"}}},
-      "then":{"required":["continuity"],"properties":{
+      "then":{"required":["continuity","ifeval_protocol_id"],"properties":{
+        "ifeval_protocol_id":{"$ref":"#/$defs/e456"},
+        "s1":{"properties":{"eval_evidence":{"required":["ifeval_protocol_id","ifeval_replay"]}}},
         "schema":{"const":"cascade-balanced-e352-1"},
         "continuity":{"type":"object","required":["schema","head","pilot","main"],"properties":{
           "schema":{"const":"cascade-continuity-e401"},"head":{"$ref":"#/$defs/hash"},
@@ -56,7 +58,7 @@
         "runs":{"items":{"required":["attempt_id","cell_id","terminal_id"],"properties":{
           "attempt_id":{"$ref":"#/$defs/hash"},"cell_id":{"$ref":"#/$defs/hash"},"terminal_id":{"$ref":"#/$defs/hash"},
           "execution":{"required":["attempt_id","cell_id","resume"],"properties":{"resume":{"type":"null"}}},
-          "evals":{"items":{"properties":{"eval_evidence":{"$ref":"#/$defs/selection"},
+          "evals":{"items":{"properties":{"eval_evidence":{"$ref":"#/$defs/selection","required":["ifeval_protocol_id","ifeval_replay"]},
             "kl_evidence":{"$ref":"#/$defs/selection"}}}}
         }}}
       }},
@@ -335,7 +337,10 @@
     "panelEvidence":{
       "$ref":"#/$defs/evidence","required":["panel_scope","panel_role","panel_complete","stage","panel_contract_id","traces_sha256","benchmark_sources","benchmarks","seed","batch_size","max_model_len","max_new_tokens","chat_template","enable_thinking","temperature"],
       "properties":{
-        "stage":{"enum":["S1","I1","I2","R"]},"panel_contract_id":{"$ref":"#/$defs/hash"},"traces_sha256":{"$ref":"#/$defs/hash"},
+        "ifeval_replay":{"type":"object","required":["schema","ifeval_protocol_id","traces_sha256","prompts","instructions"],
+          "properties":{"schema":{"const":"ifeval-replay-e440-v1"},"ifeval_protocol_id":{"$ref":"#/$defs/e456"},
+            "traces_sha256":{"$ref":"#/$defs/hash"},"prompts":{"const":541},"instructions":{"const":834}}},
+        "stage":{"enum":["S1","I1","I2","R"]},"panel_contract_id":{"$ref":"#/$defs/hash"},"traces_sha256":{"$ref":"#/$defs/hash"},"ifeval_protocol_id":{"$ref":"#/$defs/e456"},
         "seed":{"const":42},"batch_size":{"const":64},"max_model_len":{"const":4096},"max_new_tokens":{"const":2048},
         "chat_template":{"const":null},"enable_thinking":{"const":false},"temperature":{"const":0},
         "benchmark_sources":{"type":"object","required":["math500","ifeval"]},
@@ -427,6 +432,7 @@
         {"properties":{"design":{"const":"final_cut"},"i1_counts":{"const":[4,0,3,4]},"i2_count":{"const":1}}}
       ]
     },
+    "e456":{"const":"b26d74877a48553f7c7d5f1e91a23e14cfac3d633f1e38218e4f29720375f497"},
     "hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
     "selfScore": {"properties":{"forward_kl_nats_sum":{"const":0},"forward_kl_nats_per_active_token":{"const":0},"forward_kl_nats_per_response":{"const":0}}},
     "domain": {

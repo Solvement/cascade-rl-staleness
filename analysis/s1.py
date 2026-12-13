@@ -49,9 +49,15 @@ class S1Files:
     ledger: Path | None = None
     head: Path | None = None
     pilot: Path | None = None
+    ifeval_protocol: Path | None = None
 
 
 def add_source_args(parser):
+    parser.add_argument(
+        "--ifeval-protocol",
+        type=Path,
+        help="independently frozen e440 ifeval_protocol.json",
+    )
     group = parser.add_argument_group("formal S1 provenance (offline files)")
     group.add_argument("--s1-source-id-file", type=Path, help="independent frozen ID")
     group.add_argument(
@@ -88,6 +94,7 @@ def source_files(args, candidate):
         args.stage2_ledger,
         args.stage2_head_file,
         args.pilot_protocol,
+        args.ifeval_protocol,
     )
     if not any(fields) and not any(archives):
         return None

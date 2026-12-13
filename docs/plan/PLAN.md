@@ -25,7 +25,7 @@ This file replaces all of the following. Where any of them disagrees with this f
 These win over the v2.2 list below where they conflict.
 1. **MATH pool (A).** The pre-registered G0 gate (>= 3,000 eligible) failed: 1,922 eligible. Reason for the amendment: the owner chose to proceed with the eligible pool instead of re-filtering or expanding it. b_S2 = 8 is frozen. Each 144-update run draws 1,152 prompts without replacement (§2.2, §5.2).
 2. **Balanced I1 (B).** Reason: the owner authorized the remaining course compute, quality first. I1 = k in {1, 2, 4, 8} x seeds 1-5 = 20 runs. H2 core = all 20 runs. The trend uses all four k with 5 seeds each (§4.2, §4.3, §5.1).
-3. **No compute-saving reductions (B).** The n = 4 fallback and the small A100-h caps that only saved compute are removed. Safety items stay: provisioning-failure breaker, checkpoints every 8 updates, 6 h job caps (§3, §6, §7).
+3. **No compute-saving reductions (B).** The n = 4 fallback and the small A100-h caps that only saved compute are removed. Safety items stay: provisioning-failure breaker, checkpoints every 8 updates, 6 h job caps (§3, §6, §7). **[v2.3 amendment, 2026-12-13]** "6 h job caps" is kept as a historical record only. e390 checked the partition, course association and QOS and found no uniform 6 h limit. Per-job time limits from measured wall clock replace it; the breaker becomes the 20 A100-h failed-allocation review line (§6).
 4. **Quality bar (C).** The target is a result publishable at a top venue (§1).
 5. **S1 76343 failure and replacement rule (D).** Reason: the first production S1 (job 76343) failed at process exit (item 6 comment e362). The replacement rule was pre-fixed at e0-rl-stack 4a35b35 before any diagnostic score and audited by the Google review at review-plan-rl 6a5899b. 76343 is recorded as FAILED; a replacement S1 is defined; P1 stays paused (§5.2).
 6. **Continuous-run rule, candidate A (E) [2026-12-13].** Reason: resume check 76564 failed strict trajectory reproduction, and two uninterrupted runs also diverged. The owner approved candidate A on 2026-12-13 (item 6 e401). Formal training accepts only runs completed continuously from the specified start. G3 claims statistical, not bitwise, reproducibility. Engineering investigation and final admission are still pending (§5.2).
@@ -260,23 +260,37 @@ Separate CPU Codex session, not gated behind G0, S1, P1 or I1; it must not draw 
 - (d) a second S1 seed and a second task pair.
 Purpose: test whether the reversal comes from clipping-bounded drift, and whether it is robust. Report coverage stays about 1/3-1/2 page.
 
-## 6. Budget (balance about 286 A100-h, 12/12 07:04 UTC)
+## 6. Budget (balance 16,364 of 18,000 GPU-minutes, about 272.7 A100-h, 12/13 17:35:48 UTC; v2.3 text: about 286 A100-h, 12/12 07:04 UTC)
 
 **[v2.3 amendment]** The owner authorized using the remaining course compute, quality first. The v2.2 table is in `history/PLAN-v2.2.md` (total about 113-209 A100-h for 16 I1 runs at b_S2 in {8, 16}).
 
 | Item | Est. A100-h |
 |---|---:|
 | G0 + MATH filter overrun | 5-10 |
-| B0 greedy + avg@8 (17,312 completions; 32-prompt timing took 544.78 s at 37,108 MiB) | 5-15 |
+| B0 greedy + avg@8 (17,312 completions; 32-prompt timing took 544.78 s at 37,108 MiB) **[v2.3 amendment, 2026-12-13]**: avg@8 runtime still to be measured (77128); greedy run time is not used as an avg@8 observation | 5-15 |
 | S1 (96 updates; 68.58 s/update at b = 8) | 2-8 |
 | P1 (+ about 6 if the shared LR reruns P1) | 6-12 |
 | I1, 20 runs at b_S2 = 8, about 3.5 A100-h/run including evals | about 70 |
 | I2, 2 runs including evals | about 7 |
 | Dual-domain KL banks + panel brackets beyond per-run evals | 5-10 |
-| G3 rerun + provisioning reserve (20 A100-h failed-provisioning breaker) | 10-20 |
+| G3 rerun + provisioning reserve (v2.3 text: 20 A100-h failed-provisioning breaker). **[v2.3 amendment, 2026-12-13]** The 20 A100-h failed-allocation review line is counted separately and is not part of this budget (below) | 10-20 |
 | **Total without R** | **about 110-150** |
 
-The total is about 110-150 of about 286 A100-h remaining. R adds about 7-10. Do not assume 8x GPU speedup for R. Toy ablations use CPU only. Wall clock is the tighter limit: I1 + I2 (about 77 GPU-h) inside 12/14-12/18 needs >= 2 concurrent A100 jobs.
+The total is about 110-150 of about 286 A100-h remaining (v2.3 text, 12/12). **[v2.3 amendment, 2026-12-13]** Current balance: 1,636 of 18,000 GPU-minutes used, 16,364 left (about 272.7 A100-h) at 17:35:48 UTC; TRESRunMins 97 listed separately (reservation, not consumption). R adds about 7-10. Do not assume 8x GPU speedup for R. Toy ablations use CPU only. Wall clock is the tighter limit: I1 + I2 (about 77 GPU-h) inside 12/14-12/18 needs >= 2 concurrent A100 jobs.
+
+**Job time limits [v2.3 amendment, 2026-12-13].**
+- "6 h job caps" ("Changes in v2.3" item 3, §11) is a historical record only. e390 (05:07 UTC) checked the course single- and dual-A100 partitions (MaxTime UNLIMITED), the course association and the normal QOS (empty MaxWall). No uniform 6 h limit exists. Actual requested limits: S1 76595 10 h, 76564 3 h, B0 76368 20 h, missing avg@8 sampling 77128 48 h. This is not proof that jobs cannot be preempted. It does not replace measured wall clock.
+- Rule: per job, estimate the wall clock of one complete run with the same method within a stage: measured s/step x steps + evaluation, KL, startup and merge overhead, plus a margin. Arms within a stage use the same method, each from its own measurement. About 1.5x is only a forward-looking starting point. Set the stage upper bound from measurements and the concurrently usable balance.
+- Time limits and reservations (TRESRunMins) are not charge commitments; Slurm charges actual elapsed time. Record the requested limit and the actual elapsed time per job.
+- In-flight jobs are not changed.
+
+**20 A100-h failed-allocation review line [v2.3 amendment, 2026-12-13].** A review line, not a budget cap.
+- Scope: counts from job 74159 on. Separate from the G3 rerun budget.
+- Count: per distinct allocation DBIndex, parent-row ElapsedRaw x GPU count from AllocTRES. .batch and .extern rows are never added. If AllocTRES is missing, use the requested or partition GPU count as a separately listed conservative upper bound. Zero-GPU jobs are excluded. A job missing its .batch row is checked against logs and events; it is not treated as a proven failure.
+- Never-allocated zero-second jobs are listed separately. Jobs that failed after entering .batch are counted under the e401 technical-failure rule (§5.2), not here.
+- On crossing: in-flight work continues; only new submissions pause; immediate review by the other model group and Google; no design change.
+- Accounting at 17:35:48 UTC: full 275-row check against 61 historical items. Closed parent allocations of this project: 54,431 GPU-seconds. 83 positive-duration requeues: 8,992 s. Cancellation during configuration: 61 s, listed separately. 74419: parent row 0 s, but a 1 s .batch exists. An old observation of 118 s is listed only as an open estimate. Most conservative provisional total with the last two: 9,171 s, about 2.55 A100-h, far below 20. This replaces the Google review's estimate (about 2.1-2.2 A100-h, ctx_c15224bb0caa).
+- Keep actual consumption, parent rows, time limits and reservations as separate quantities.
 
 ## 7. Cut order
 
@@ -320,7 +334,7 @@ Report-only items from the Codex cross-review (P8; see `docs/reviews/REVIEW-code
 | Effect smaller than MDE (expected 0-2 pts) | n = 5 endpoints; two-sided estimate with equivalence band; exact power table disclosed |
 | k = 8 collapse at LR 1e-5 | P1 gate with shared-LR rerun; frozen LR in I1; collapse is a reportable finding |
 | OOM on one A100 40GB | LoRA, sleep mode, micro-batch 2-4, chunked log-probs, 10% headroom at G0, 1.5B fallback |
-| Burst provisioning failures (51 prior attempts) and 6 h job caps | Provisioning reserve and 20 A100-h breaker; sbatch only; checkpoints every 8 updates (verification only); a technical failure reruns the whole run from its start (§5.2, v2.3) |
+| Burst provisioning failures (51 prior attempts) and 6 h job caps (v2.3 text; **[v2.3 amendment, 2026-12-13]** no uniform 6 h limit found, e390; historical only) | Provisioning reserve and 20 A100-h failed-allocation review line (§6); per-job time limits from measured wall clock plus margin (§6); sbatch only; checkpoints every 8 updates (verification only); a technical failure reruns the whole run from its start (§5.2, v2.3) |
 | Wall clock (G0 open, 10 days left) | b_S2 = 8 (v2.3); >= 2 concurrent jobs; cut order §7; toy off the HPC path |
 | Small MATH pool (1,922 < 3,000 gate; v2.3) | Sampling without replacement per run; identical streams across k within a seed; disclose gate failure, cross-seed overlap (about 60%) and zero-variance-group fraction |
 | IF-prompt KL cost | G0 timing gate with reduced cadence |

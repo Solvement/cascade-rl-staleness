@@ -41,13 +41,8 @@ def sampling(seed, limit):
 
 def strict_decision(scorer, row, answer):
     # Do not call evaluate.final_answer again. NVIDIA strips through the first closing tag.
-    example = scorer.InputExample(row["key"], row["instruction_ids"], row["prompt"],
-                                  [dict(kwargs) for kwargs in row["kwargs"]])
-    result = scorer.test_instruction_following_strict(example, {row["prompt"]: answer})
-    bits = result.follow_instruction_list
-    require(len(bits) == len(row["instruction_ids"]) > 0 and all(type(bit) is bool for bit in bits)
-            and result.follow_all_instructions is all(bits), "Invalid strict checker verdict")
-    return {"correct": result.follow_all_instructions, "instruction_correct": bits}
+    from cascade.ifeval_protocol import strict
+    return strict(scorer, row, answer)
 
 
 def fix_native_eos(engine):
@@ -281,6 +276,7 @@ def export(work, dest, bundle, kind, include_greedy, *, greedy_only=False):
     counts = {"sample": 0, "greedy": 0}
     with FileLock(str(work / ".b0.lock"), timeout=0):
         runtime = open_campaign(work, protocol, requests, kind, create=False)
+        require(kind == "SYNTHETIC", "Use cascade.ifeval_rescore for formal e440 publication")
         identity = {**protocol, "kind": kind}
         campaign_id = fingerprint([identity, runtime])
         if greedy_only:

@@ -4,7 +4,7 @@ from hashlib import sha256
 
 from .inputs import require, sha
 from .metrics import crossing
-from . import banks, panels
+from . import banks, ifeval, panels
 from .banks import HOLDOUTS as HOLDOUTS
 from .panels import CORE as CORE, FULL as FULL
 from .pool import digest
@@ -21,6 +21,8 @@ def source_join(obj, expected, *, required=True):
         isinstance(obj, dict)
         and obj.get("kind", "EXPERIMENT") == "EXPERIMENT"
         and obj.get("diagnostic_only", False) is False
+        and obj.get("twin") is None
+        and str(obj.get("source_job")) != "76564"
         and obj.get("s1_source_id", None if required else expected) == expected
         and sha(expected),
         "diagnostic or mismatched S1 source ID",
@@ -29,10 +31,17 @@ def source_join(obj, expected, *, required=True):
 
 def check_panel(point, step, stage, baseline=None):
     meta = point["eval_evidence"]
+    expected = meta.get(ifeval.ID)
+    if baseline is not None:
+        initial = baseline["eval_evidence"]
+        expected = initial.get(ifeval.ID)
+    if expected is not None or ifeval.ID in meta or ifeval.REPLAY in meta:
+        ifeval.receipt(meta, expected)
     benchmarks = meta.get("benchmarks")
     panels.check_header(meta, benchmarks, step, stage)
     for name, row in benchmarks.items():
         source_join(row, meta["s1_source_id"], required=False)
+        ifeval.check_mentions(meta.get(ifeval.ID), row)
         require(
             isinstance(row, dict)
             and type(row.get("n")) is int
@@ -134,6 +143,7 @@ def check_evidence(
 
     source_join(point, ref["s1_source_id"], required=False)
     source_join(ev, ref["s1_source_id"])
+    ifeval.check_mentions(ev.get(ifeval.ID), point, ref)
     require(valid(ev), "diagnostic or mismatched evaluation step, model or adapter")
     check_panel(point, step, stage, baseline)
     if not require_kl and "forward_kl" not in point and "kl_evidence" not in point:
@@ -151,6 +161,7 @@ def check_evidence(
     scope = score.get("scope")
     domains = point.get("forward_kl")
     require(isinstance(domains, dict), "missing scored domains")
+    ifeval.check_mentions(ev.get(ifeval.ID), score, *domains.values())
     for metric in domains.values():
         source_join(metric, ref["s1_source_id"])
     savings = score.get("savings_sha256")
@@ -178,6 +189,9 @@ def evidence(summary, ref=None):
         if key in summary:
             result[key] = summary[key]
     if ref is None:
+        if ifeval.ID in summary:
+            result[ifeval.ID] = summary[ifeval.ID]
+            result[ifeval.REPLAY] = summary[ifeval.REPLAY]
         result["model_id"] = summary.get("model_id")
         result["s1_source_id"] = summary.get("s1_source_id")
         result.update(panels.header(summary))

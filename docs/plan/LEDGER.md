@@ -147,3 +147,31 @@ The 05:07:13 UTC read-only partition query listed c12m85-a100-1, c24m170-a100-2 
 Job 76564, DBIndex 15404150992721741824, ran from 04:25:31 through 05:21:27 UTC. Parent, batch and extern each reported COMPLETED 0:0 and 3,356 seconds. Count the parent once. No replacement comparison was submitted. Only 76368 and 76595 remained as GPU jobs at 05:21:32.
 
 At 06:50 UTC on 13 December the personal portal showed 76595 Completed with 7,190 seconds elapsed (119.83 A100-minutes provisionally). This supersedes its running observation. The six-column parent, batch and extern records are pending. At 06:52 the portal showed 76368 Running with 04:34:42 elapsed (274.70 A100-minutes so far). These two observations are cumulative per job. Do not add them to earlier observations of the same IDs. The latest direct association read at 05:29 showed 1,411 of 18,000 GPU-minutes consumed, TRESRunMins 1,592. It predates both observations. Sessions 76598, 76632 and 76666 requested zero GPUs. See [portal evidence](../g0/ood-20261213.md).
+
+### 13 December 2026, terminal accounting from session 77106
+
+These parent totals replace the preliminary observations. Each row represents a single allocation including its concurrent steps.
+
+| Job | Parent DBIndex | UTC interval | Parent and batch | Extern | Seconds | A100 min |
+|---|---|---|---|---|---:|---:|
+| 76595 | 15404150994269290496 | 04:50:02–06:49:52 | COMPLETED 0:0 | COMPLETED 0:0 | 7,190 | 119.83 |
+| 76368 | 15404150984809428992 | 02:17:29–07:27:09 | FAILED 1:0 | COMPLETED 0:0 | 18,580 | 309.67 |
+
+76595 is the first successful replacement. The earlier 76343 failure stands. The six-column file SHA-256 is `a013641d5c6d70efb14bd220ba4b3ebed1b8e651508d99a0a41bd4b034fabe5e` and the nine-row attempt inventory is `c5b16e37c3013a3172355f1e774fa347f5a94766b32a0a1b3f1691591c6c77ab`. Independent review preceded final verification of all twelve onsite checkpoint manifests and optimizer, scheduler, RNG, buffer and adapter records. Report SHA-256 `23d8d9f52794138c1bbece233ffe3ee03a5aaa94ecfb49180c8982d403693bb0` covers 96 updates, 768 groups including 190 active and 6,144 responses. The premerge source with null model identity cannot authorize evaluation.
+
+The course balance read 1,609 of 18,000 GPU-minutes used at 17:02 UTC and 1,619 used at 17:22:19. The latter running reservation was 210 minutes. Slurm requeues prior to any batch had consumed 378 seconds for 77127 (fixed backward), 346 for 77128 (sample only) and 222 for 77129 (merge). At that instant 77129 and 77133 (prefix diagnostics) were configuring, and 77127 and 77128 were pending. No batch was verified for any of these four jobs at that observation. The [scoring record](../g0/e440.md) distinguishes the failed original export from later CPU-only replay.
+
+### 17:35:48 UTC, Project3 allocation snapshot
+
+The private redacted PSV from job 74159 onward has SHA-256 `eff1c6fb0155a91e7953ba4877c7c40c61b62da2a8e91f13972344e0be9d9738`. It preserves 267 project records plus eight nonoverlapping historical rows for 74908, 74959 and 75911 retrieved at 17:36:28. Fields in order are JobID, DBIndex, State, ExitCode, Start, End, ElapsedRaw, Timelimit, AllocTRES, Partition, Reason, Submit, Eligible, ReqTRES, NodeList and JobName. Preserve DBIndex as text. The 275 rows cover 73 job IDs, with 163 distinct parent pairs (JobID, DBIndex), 112 on the A100 partition. Child steps document execution and contribute no additional allocation seconds.
+
+| Parent status | Records | Allocated one A100 | Elapsed seconds |
+|---|---:|---:|---:|
+| COMPLETED | 5 | 5 | 16,124 |
+| FAILED | 7 | 7 | 29,254 |
+| REQUEUED | 84 | 84 | 8,992 |
+| CANCELLED | 14 | 1 | 61 |
+| RUNNING in accounting, CONFIGURING in queue | 1 | 1 | 21 |
+| PENDING | 1 | 0 | 0 |
+
+The concluded allocation rows total 54,431 seconds (907.18 A100-minutes). This includes the 7,269 recorded seconds through 75821. The earlier 118-second historical difference and 136-second conservative allowance remain separate from these raw observations. The current 21 seconds belong to 77129. For 77127 and 77128, accounting had six REQUEUED rows each while the queue already showed the next pending request. Neither job had ended. At the same instant the account showed 1,636 GPU-minutes consumed of 18,000 and 97 reserved. Do not add reservations to usage or infer the cause of the account-wide difference from the project snapshot.

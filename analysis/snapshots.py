@@ -1,7 +1,7 @@
 """e409. A register ID identifies files. A separately retained head fixes history."""
 
 from dataclasses import dataclass
-from . import pool
+from . import ifeval, pool
 from .continuity import digest, project, regular
 from .inputs import document, require, sha, string
 from .ledger import folder, table
@@ -174,6 +174,12 @@ def pilot_evidence(path, spec, root, archive, main, first, selected, out):
     )
     shared = dict(
         formal=True, model_id=out["s1_id"], s1_source_id=proof["s1_source_id"]
+    )
+    if ifeval.ID in out:
+        shared[ifeval.ID] = out[ifeval.ID]
+        ifeval.bind(out["s1"]["eval_evidence"], shared[ifeval.ID])
+    ifeval.check_mentions(
+        shared.get(ifeval.ID), main, proof, proof.get("baseline"), *cells
     )
     require(
         isinstance(main.get("p1"), list) and len(main["p1"]) == 4,

@@ -53,6 +53,11 @@ def roster(assets):
 def panel(folder, assets, records, model_id, source_id, binding, adapter, score, answer):
     summary = c.read(folder/"summary.json")
     raw = (folder/"traces.jsonl").read_bytes()
+    if assets is not None:
+        from cascade.ifeval_protocol import binding as score_binding, require_protocol
+        from cascade.ifeval_rescore import verify_evidence
+        scoring_key = require_protocol(assets)
+        verify_evidence(summary, scoring_key)
     expected = dict(FROZEN["greedy"], schema="cascade-eval-v2.1", stage="P1" if binding else "S1",
                     model_id=model_id, s1_source_id=source_id, adapter_id=adapter,
                     formal=True, panel_role="full", panel_scope="full", panel_complete=True,
@@ -76,6 +81,8 @@ def panel(folder, assets, records, model_id, source_id, binding, adapter, score,
         # A protocol freeze is offline. Replay each recorded completion under the fixed scorer.
         decision = score(task, item, row["response"], assets)
         fixed = dict(item, **decision, answer=answer(row["response"]), s1_source_id=source_id, **binding)
+        if task == "ifeval" and assets is not None:
+            fixed.update(score_binding(scoring_key, row["response"]))
         c.check(c.identity({k: row[k] for k in fixed}) == c.identity(fixed), "row identity or score changed")
         seen[task] += 1
         totals[task] += int(decision["correct"])

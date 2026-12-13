@@ -18,6 +18,7 @@ from cascade.eval_assets import (
 )
 from cascade.eval_backend import VLLM, add_model_args, chat_tokens, local_model, positive_int
 from cascade.eval_contract import FROZEN, read_parts, verify_inputs
+from cascade import ifeval_protocol as letters
 from cascade.provenance import adapter_id, content_id, file_sha256, model_fingerprint, require_stage1
 
 GSM_NUMBER = re.compile(
@@ -57,6 +58,8 @@ def score_response(benchmark, row, response, assets):
     response = final_answer(response)
     if benchmark in ("ifeval", "ifbench"):
         scorer = strict_scorer(assets, benchmark)
+        if benchmark == "ifeval":
+            return letters.strict(scorer, row, response)
         example = scorer.InputExample(row["key"], row["instruction_ids"], row["prompt"],
                                       [dict(kwargs) for kwargs in row["kwargs"]])
         result = scorer.test_instruction_following_strict(example, {row["prompt"]: response})
@@ -84,6 +87,9 @@ def evaluate(args):
     assets = args.assets_dir.resolve()
     manifest = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))
     formal = getattr(args, "formal", False)
+    twin = getattr(args, "twin", None)
+    if args.adapter and "twins" in args.adapter.resolve().parts and not twin:
+        raise ValueError("76564 requires the isolated --twin diagnostic")
     if formal and (not args.model or args.step is None or args.limit is not None or args.chat_template):
         raise ValueError("Formal evaluation requires uncropped benchmarks and the native template")
     model = local_model(args)
@@ -122,10 +128,26 @@ def evaluate(args):
 
     panel = {"panel_role": "diagnostic", "panel_scope": "diagnostic", "panel_complete": False}
     binding, reused = {}, {}
+    if twin:
+        from cascade.twin_eval import validate
+        binding = validate(args, model, manifest, datasets)
+        panel.update(binding)
     if formal:
         panel = verify_inputs(args, manifest, datasets, os.environ["CASCADE_S1_SOURCE_ID"])
         binding["s1_source_id"] = os.environ["CASCADE_S1_SOURCE_ID"]
         binding.update(continuity)
+    scoring_key = None
+    if "ifeval" in datasets:
+        if formal or getattr(args, "twin", None):
+            scoring_key = letters.require_protocol(assets)
+        else:
+            scoring_key = letters.identity(letters.protocol(assets))
+        if baseline and baseline.get("ifeval_protocol_id") != scoring_key:
+            raise ValueError("Mixed IFEval scoring versions")
+        if formal and baseline:
+            from cascade.ifeval_rescore import verify_evidence
+            verify_evidence(baseline, scoring_key)
+        panel["ifeval_protocol_id"] = scoring_key
     if getattr(args, "reuse_panel", None):
         if not panel["panel_complete"]:
             raise ValueError("Only a full panel can assemble evaluation parts")
@@ -157,6 +179,8 @@ def evaluate(args):
                 for row, prompt_ids, output in zip(batch, input_ids, outputs, strict=True):
                     completion, = output.outputs
                     score = score_response(benchmark, row, completion.text, assets)
+                    if benchmark == "ifeval":
+                        score.update(letters.binding(scoring_key, completion.text))
                     append_jsonl(stream, {**row, **score, **binding, "benchmark": benchmark,
                                          "response": completion.text,
                                          "answer": final_answer(completion.text),
@@ -198,6 +222,12 @@ def evaluate(args):
                  for name, record in metrics.items()}
         summary["panel"].update(drops=drops, mean_drop=sum(drops.values()) / len(drops),
                                 worst_drop=max(drops.values()))
+    if scoring_key and len(datasets["ifeval"][0]) == 541:
+        from cascade.ifeval_rescore import certify, write_once
+        write_once(args.output_dir / "ifeval_protocol.json", letters.protocol(assets))
+        summary.update(certify(args.output_dir / "traces.jsonl", assets, scoring_key, "qwen"))
+    if twin and binding != validate(args, model, manifest, datasets):
+        raise ValueError("Twin inputs changed while evaluating")
     write_json(args.output_dir / "summary.json", summary)
     return summary
 
@@ -216,6 +246,7 @@ def main():
     run = commands.add_parser("run", help="Generate and score completions with a local vLLM model.")
     add_model_args(run)
     run.add_argument("--formal", action="store_true", help="S1 gate and formal downstream panels")
+    run.add_argument("--twin", choices=("Full-1", "Full-2"), help="76564 diagnostic only, step 16")
     run.add_argument("--panel-role", choices=("s1_gate", "cadence", "full", "matched", "partial"),
                      help="A partial run retains provenance but cannot stand in for a completed panel")
     run.add_argument("--reuse-panel", type=Path, action="append",

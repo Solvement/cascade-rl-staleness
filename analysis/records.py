@@ -19,7 +19,7 @@ from .design import (
     validate_protocol,
 )
 from .metrics import crossing
-from . import continuity, pool
+from . import continuity, ifeval, pool
 from .pool_exchange import from_export
 from .formal import (
     check_reference,
@@ -470,6 +470,7 @@ def _bind_attempts(doc, runs):
 
 
 def _read_with_pool(doc, *, s1_files=None):
+    original = doc
     if isinstance(doc, dict) and doc.get("kind") == "HISTORICAL":
         require(
             s1_files and s1_files.archive,
@@ -568,6 +569,7 @@ def _read_with_pool(doc, *, s1_files=None):
         )
     if (doc["schema"] == CURRENT or balanced) and doc["kind"] == "EXPERIMENT":
         check_merge(doc["merge"], s1_files=s1_files)
+        ifeval.check_export(original, s1_files)
         source_join(doc["stage2_protocol"], doc["merge"]["s1_source_id"])
         for extra in (doc, doc["plan"], ref):
             source_join(extra, doc["merge"]["s1_source_id"], required=False)

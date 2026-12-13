@@ -87,6 +87,10 @@ def read_parts(args, datasets, panel, source_id, adapter_id, score, answer):
         for name, metric in names.items():
             original, digest = datasets[name]
             rows = records[name]
+            if name == "ifeval":
+                from cascade.ifeval_protocol import binding
+                from cascade.ifeval_rescore import verify_evidence
+                verify_evidence(summary, panel["ifeval_protocol_id"])
             if (len(original) != len(rows) or metric["n"] != len(rows)
                     or metric["dataset_sha256"] != digest
                     or summary["benchmark_sources"][name] != FROZEN["source_revisions"][name]):
@@ -94,6 +98,8 @@ def read_parts(args, datasets, panel, source_id, adapter_id, score, answer):
             for item, row in zip(original, rows, strict=True):
                 values = dict(item, **score(name, item, row["response"], args.assets_dir),
                               answer=answer(row["response"]), s1_source_id=source_id)
+                if name == "ifeval":
+                    values.update(binding(panel["ifeval_protocol_id"], row["response"]))
                 if content_id({k: row[k] for k in values}) != content_id(values):
                     raise ValueError("Evaluation part failed input or score replay")
             total = sum(r["correct"] for r in rows)

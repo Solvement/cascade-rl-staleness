@@ -9,10 +9,11 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
-from . import banks, panels, synthetic_evidence as sim, test_s1
+from . import banks, ifeval, panels, synthetic_evidence as sim, test_s1
 from .e0 import convert, evaluation, forward_kl
-from .formal import check_reference
+from .formal import check_evidence, check_reference
 from .inputs import document, records
 from .records import read
 from .report import analyze
@@ -62,6 +63,8 @@ class SyntheticDownstream(unittest.TestCase):
         path = self.root / "fake-0-0-eval" / "summary.json"
         data = document(path)
         for field, value in (
+            ("source_job", "76564"),
+            ("twin", "Full-1"),
             ("panel_role", "s1_gate"),
             ("panel_role", "partial"),
             ("panel_role", "diagnostic"),
@@ -176,6 +179,81 @@ class SyntheticDownstream(unittest.TestCase):
             del ref[field]
             with self.assertRaises(ValueError):
                 check_reference(ref, source_id=self.source)
+
+    def test_e440_rehashed_rows_cannot_switch_scorer(self):
+        directory = self.root / "fake-0-0-eval"
+        path = directory / "summary.json"
+        trace = directory / "traces.jsonl"
+        pin = sha256(b"SYNTHETIC scorer").hexdigest()
+        shared = {**self.shared(), ifeval.ID: pin}
+        config = directory / "ifeval_protocol.json"
+        self.addCleanup(config.unlink, missing_ok=True)
+        config.write_bytes(b"SYNTHETIC scorer")
+        with restore(path, trace), patch.object(ifeval, "INSTRUCTIONS", 541 * 2):
+            summary = {**document(path), ifeval.ID: pin}
+            data = list(records(trace))
+            cells = [row for row in data if row["benchmark"] == "ifeval"]
+            for row in cells:
+                row[ifeval.ID] = pin
+                row["raw_response_sha256"] = sha256(
+                    row["response"].encode()
+                ).hexdigest()
+
+            def read_panel():
+                raw = sim.stream(data)
+                trace.write_bytes(raw)
+                digest = sha256(raw).hexdigest()
+                proof = dict(
+                    schema="ifeval-replay-e440-v1",
+                    ifeval_protocol_id=pin,
+                    traces_sha256=digest,
+                    prompts=541,
+                    instructions=1082,
+                )
+                write(path, dict(summary, traces_sha256=digest, ifeval_replay=proof))
+                return evaluation(directory, None, shared)
+
+            self.assertEqual(read_panel()["eval_evidence"][ifeval.ID], pin)
+            for obj in (summary, cells[-1]):
+                for other in (None, "9" * 64):
+                    obj[ifeval.ID] = other
+                    with self.assertRaisesRegex(ValueError, "mixed IFEval"):
+                        read_panel()
+                obj[ifeval.ID] = pin
+            cells[0]["raw_response_sha256"] = "a" * 64
+            with self.assertRaisesRegex(ValueError, "raw response"):
+                read_panel()
+
+    def test_e440_both_kl_domains_share_the_evaluation(self):
+        point = deepcopy(self.export["s1"])
+        pin = sha256(b"SYNTHETIC scorer").hexdigest()
+        point["eval_evidence"][ifeval.ID] = pin
+        point["eval_evidence"][ifeval.REPLAY] = dict(
+            schema="ifeval-replay-e440-v1",
+            ifeval_protocol_id=pin,
+            traces_sha256=point["eval_evidence"]["traces_sha256"],
+            prompts=541,
+            instructions=834,
+        )
+        ref = self.export["kl_reference"]
+
+        def check():
+            check_evidence(point, 0, ref, allow_savings=False, require_kl=True)
+
+        check()
+        for domain in ("math", "if"):
+            metric = point["forward_kl"][domain]
+            metric[ifeval.ID] = "c" * 64
+            proof = point["kl_evidence"]["domain_proofs"][domain]
+            proof["metric_sha256"] = sim.canonical(metric)
+            with (
+                self.subTest(domain=domain),
+                self.assertRaisesRegex(ValueError, "mixed IFEval"),
+            ):
+                check()
+            metric[ifeval.ID] = pin
+            proof["metric_sha256"] = sim.canonical(metric)
+        check()
 
     def test_score_summary_metadata_and_rehashed_rows(self):
         path = self.root / "fake-0-0-kl" / "summary.json"

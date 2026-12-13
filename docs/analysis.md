@@ -46,7 +46,8 @@ $sourceArgs = @(
 $continuity = @(
   '--stage2-ledger', 'retained',
   '--stage2-head-file', 'independent/latest-snapshot-id.txt',
-  '--pilot-protocol', 'retained/pilot.json'
+  '--pilot-protocol', 'retained/pilot.json',
+  '--ifeval-protocol', 'independent/ifeval_protocol.json'
 )
 python -m analysis --pilot-merge candidate/merge.json @sourceArgs @continuity
 python -m analysis --e0 candidate/manifest.json @sourceArgs @continuity --output candidate/export.json
@@ -54,7 +55,7 @@ python -m analysis --experiment-input candidate/export.json --stage2-manifest ca
 python -m analysis.figure --report candidate/report.json --stage2-manifest candidate/manifest.json @sourceArgs @continuity --output candidate/figure.png
 ```
 
-The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate, ledger=..., head=..., pilot=..., manifest=...)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The fifth argument is the candidate directory. Logs and original paths stay out of normalized reports.
+The ID file must be a separate regular file outside the candidate, run and merge directories. Supply the frozen lowercase SHA-256 from the independent archive, optionally with a final newline. Never derive it from the submission being checked. For Python calls use `analysis.s1.S1Files(expected, run, sacct, log, candidate, ledger=..., head=..., pilot=..., manifest=..., ifeval_protocol=...)` with local `Path` objects and pass `s1_files=` to `convert`, `read`, `analyze` or `display_data`. The fifth argument is the candidate directory. Logs and original paths stay out of normalized reports.
 
 The merge needs explicit JSON `diagnostic_only=false`, `adapter_sha256`, `s1_source` and `s1_source_id` alongside the existing model, base and reload evidence. The canonical ID uses the full `cascade-s1-source-v1` object and the compact sorted serialization below. It must match both the declaration and the separate freeze. The source binds the run name, job, step, base, merged model, adapter, parent and batch outcomes and five evidence digests. The checker hashes the original bytes of `run.json`, `execution.json`, accounting and log files. It hashes the compact sorted map of direct file names to byte hashes for `checkpoint-96`. It also recomputes the adapter ID from its weights and configuration. It never deserializes weights.
 
@@ -90,6 +91,10 @@ At `00ca452`, `python -m unittest discover -s analysis -t . -q` passed all 120 C
 The published samples pass structural checks and remain ineligible for EXPERIMENT. The actual writer requires the original absolute run path, so the test constructs a second local copy from the specification with its own independently calculated test ID. It runs both phases of `seal` and the producer's external-pin check. A separate disposable test of the formal converter, reader and report uses simulated downstream files and a failed I1 prefix. Both restart counts pass the join, with matched inference unavailable. Both implementations accept unambiguous blank step DBIndex values and a batch end exactly 2 s late. Both reject 2.000001 s, an end outside the application window, a wrong owner and a failed batch. No weights, training, scoring or real replacement selection were exercised.
 
 **Archived failure only.** The 490 original bytes of `docs/g0/76343-terminal.psv` hash to `61d9282cfcd406f621bf43d2b5af6b7db6bc6fda1aa368552d91bb550f4bacbd`. After three requeues both the final parent and batch show `FAILED 1:0`. Both parsers reject the allocation. The `76343-integrity.json` entry for `76343.out` records `56514ef45984010e3926652b4b9677e300bd65bc73932488ad594708141beb3e`. The original log bytes were unavailable for independent hashing.
+
+**76595 pre-merge check, 2026-12-13 UTC.** All 68 original files matched their prior inventory (file SHA-256 `f91a4de8385dbdab486c34160979cb2624c43bcb7304ae100b4381a9b679d9a1`). The canonical file-to-digest map recomputed from the 17 endpoint originals matched `8c4466c92526525bf3b164c0494db69e24b2a85684574b10d43d762b369379d9`. The 256-byte six-column accounting capture hashed to `a013641d5c6d70efb14bd220ba4b3ebed1b8e651508d99a0a41bd4b034fabe5e`. Its three rows and the earlier six rows matched all common fields in the 905-byte attempt history (`c5b16e37c3013a3172355f1e774fa347f5a94766b32a0a1b3f1691591c6c77ab`). The earlier failure stays in the record.
+
+The replacement had one start, no resume, zero requeues and 96 consecutive finite updates. The 96 logged records matched the ordered metrics after accounting for the omitted step number and two-decimal epoch in stdout. The 7,115.362-second application interval fell inside the single 7,190-second allocation. Parent, batch and extern all recorded `COMPLETED 0:0`. This was the first successful replacement in the supplied history. The temporary comparison used a null merged model ID. Formal verification still needs the actual merged model and independently frozen source ID.
 
 ### Downstream identity and panel coverage
 
@@ -428,9 +433,76 @@ Use `python -m analysis --e0 manifest.json --output export.json` for joined synt
 
 **Live requirements.** Preserve the event history, terminal record, run metadata and checkpoint mappings alongside the scored files and bank summaries. The producer must verify actual weights, masks, cache bytes and checkpoint completeness. The offline converter checks the recorded identifiers. It does not read binary commit markers or tensors. The producer also remains responsible for reference freeze, fresh S2 adapter, group scaling and tested bias correction.
 
+## e440 IFEval checks
+
+**Archived greedy answers, 2026-12-13 UTC.** The scoring amendment followed a failed replay. The inference seed does not recover the Python state used for the first verdicts. The initial sensitivity calculation held all other instruction decisions fixed. A separate comparison with the 77106 Linux rescoring traces then checked each of those decisions against its first value. No completion was regenerated. The original verdicts, failed replay, archived files and checker stayed read-only.
+
+The e432 rule digest is `e4ca5ed25d2b69d2568be3a3746f48d328ceab14fd76da7a7a5131df583f8af8` and the e443 draw record digest is `ee72239b9c2178ec7df32f87d6d1d5e1bf1100d3609addceb4d5842f1ec58686`. Append the ASCII pipe and decimal key to `4f8b1d34ffe4f6440b4ed5a14af16b22699e8546` without whitespace or newline. Interpret SHA-256 of the 45 bytes as an unsigned big-endian integer. In this order, create a fresh Python Random instance per key, call `choice(list(string.ascii_letters))` once and lowercase the result. Independent CPython 3.11.9 and 3.14.3 Windows checks agreed and left global state unchanged.
+
+| Key | Prompt / instruction, one-based | Seed digest | Raw → checked |
+|---|---|---|---|
+| 1122 | 20 / 2 | `a79b6f3121155483a6e5ffde4d84352990a0d75856f252ee6faa407982e016ae` | t → t |
+| 1129 | 23 / 1 | `3312a0b697ae7bc6a3d075b010769d93dfb1167688416ca56ba382a7f642d65f` | V → v |
+
+The 76450 trace SHA-256 was `a8185aac2c2e7616504d861f472a0e6e011e13724a14b9de6340e1d4331d8b81`. The canonical map of B0 greedy batch basenames to original file digests hashed to `f96b4c549f25a5e44f8af022ce00499d65a8156a8c3cb5ccb110aeb635283764`. All 68 batch checksums matched. All five panels had 541 ordered keys and 834 instruction bits. Qwen used the saved final answer and B0 used the response extracted from the unaltered raw generation. Independent lowercase counts agreed with the frozen Google letter checker methods for the two draws. Other instructions were held at their first decisions.
+
+| Greedy panel | First / Linux e440 correct of 541 | Instruction passes of 834 | Changed bits / prompts | Shared 676 range | Literal # and ! diagnostic |
+|---|---:|---:|---:|---:|---:|
+| Qwen base 76450 | 372 / 372 | 641 → 641 | 0 / 0 | 371–372 | 373 |
+| B0 SFT | 353 / 353 | 620 → 619 | 1 / 0 | 353 | 353 |
+| B0 RLHF | 336 / 336 | 613 → 612 | 1 / 0 | 336 | 336 |
+| B0 IFRL | 492 / 492 | 783 → 783 | 2 / 2 | 491–493 | 493 |
+| B0 MathRL | 497 / 497 | 788 → 788 | 2 / 2 | 496–498 | 498 |
+
+All six bit changes were confined to the target instructions. SFT and RLHF each lost instruction 1 on 1129, already a strict failure. IFRL and MathRL each gained instruction 2 on 1122 and lost instruction 1 on 1129, reversing the strict decisions on both prompts. The base had no changes. The contrasts below subtract counts in the indicated order over 541 prompts. Multiply by 100/541 for percentage points. Each pair of letters applies to every answer, including every seed in an eight-sample panel. These are dependent scenarios on the same data.
+
+| Greedy contrast | e440 diagnostic | Shared range |
+|---|---:|---:|
+| RLHF − SFT | −17 | −17 |
+| IFRL − SFT | 139 | 138–140 |
+| MathRL − SFT | 144 | 143–145 |
+| IFRL − RLHF | 156 | 155–157 |
+| MathRL − RLHF | 161 | 160–162 |
+| MathRL − IFRL | 5 | 5–6 |
+| Qwen base − SFT | 19 | 18–19 |
+| Qwen base − RLHF | 36 | 35–36 |
+| Qwen base − IFRL | −120 | −121 to −119 |
+| Qwen base − MathRL | −125 | −126 to −124 |
+
+No paired direction changed. MathRL − IFRL was 5 in 624 combinations and 6 in 52. B0 reference flags apply to complete sampled panels only. No eight-sample, merged S1 or main-trial answers were available for these checks. The base alone gave 371 in 104 combinations and 372 in 572. Passing the paired S1 gate needs 28 further correct prompts, hence 399 or 400 respectively. The frozen Linux result requires at least 400/541. Whether the gate flips is unknown. No H1 or H2 inference follows.
+
+**76564 early diagnostic only.** Both Full-1 and Full-2 had 16 finite recorded steps. Each had three locally available files matching its 17-entry checkpoint-16 checksum list. Their training reward sums were 513 and 516 over 1,024 responses, with 32 and 31 active groups over 128. No twin IFEval answers were available. These short runs cannot establish endpoint variability or enter the S1 gate, P1 or main analysis.
+
+### Consumer checks
+
+Engineering revision `32f5ce61382f0f48f20b64cb45e48108a125821f` writes `ifeval-e440-archive-v1` summaries for `base`, `greedy` and `both`. For example, use the following local copies.
+
+```powershell
+python -m analysis --ifeval-rescore scored/base/summary.json --ifeval-originals retained/76450 --ifeval-protocol independent/ifeval-e440-linux.json
+python -m analysis --ifeval-rescore scored/greedy/summary.json --ifeval-originals retained/b0-live --ifeval-protocol independent/ifeval-e440-linux.json
+python -m unittest -q analysis.test_ifeval analysis.test_b0 analysis.test_downstream analysis.test_pilot_evidence
+```
+
+Both independently retained e456 configuration files contained the same 1,518 canonical bytes. Raw and canonical SHA-256 were `b26d74877a48553f7c7d5f1e91a23e14cfac3d633f1e38218e4f29720375f497`. The Linux x86_64 CPython 3.11.18 environment recorded nltk 3.9.1, langdetect 1.0.9 with seed 0, absl-py 2.2.2 and immutabledict 4.2.1. The wrapper bytes at the fixed revision hashed to `9f6b714ee78b5fef5f7d5edf44227e89e830c7b0b09ae9d432f42f480e1f9c46`. The prepared input and all four Google checker files matched the frozen pins. The formal reader checks the exact e456 digest and an external file outside the candidate directory.
+
+| 77106 Linux input | Summary SHA-256 | Trace SHA-256 | Prompts / instruction bits |
+|---|---|---|---:|
+| Qwen base | `f860cb952cb19ddaebf6fcc6120d3857734caa4b8daefb01e1dd15035f64e156` | `b422ce222599ae17037574e1d819768c4c141e4d97df533f348e0d9ec8da2dad` | 541 / 834 |
+| B0 greedy | `948d91692706200d90f0384487f954b3ef79f6544af517bb7a4bae2a69ace0c6` | `8c27c4c200fd502798e62cd4938eeb8a560b6523d5ed2a74887466e2d136505e` | 2,164 / 3,336 |
+
+Both commands passed. The reader checked the producer's independent-process `ifeval_replay` against the protocol, trace bytes and exact counts. It compared every row against the original 76450 files or the ordered B0 batches and recomputed the producer totals. A second count from the archived responses reproduced the paired ranges above. Independent local work covered every first/new bit and the two frequency checks. This machine did not rerun the entire Linux scorer. The Windows diagnostic ID `9473bc64fa23abc7df26b2c4b5a010510d8251e6bb0e96ff56530d1a0ee1ab88` is ineligible for formal use. Windows rows agreed with Linux except for this ID. The early Windows summaries lacked totals. Only DIAGNOSTIC inputs may omit them, with `producer_totals_verified=false` and independently computed row totals.
+
+The external `--ifeval-protocol` is the separately retained scoring configuration. Its `ifeval_protocol_id` is the SHA-256 of the complete JSON object serialized as compact UTF-8 with sorted keys, `ensure_ascii=False` and `allow_nan=False`. This differs from hashing the bytes of a formatted JSON file. Each summary and IFEval row must carry the same ID. The S1 baseline, all four original P1 panels, every main evaluation, the normalized export, the report and the figure use that ID. KL metrics retain their own math and IF bank proofs. If either declares a scorer it must agree with the shared evaluation. Neither KL predictor can select a separate loss label.
+
+For Qwen use the original `response` bytes and score `answer`. For B0 use `raw_response` and score `response`. The reader verifies the UTF-8 `raw_response_sha256`, answer extraction and the strict conjunction of all instruction bits. A rescored row preserves the first `correct` and `instruction_correct` in `first_verdict` and the canonical initial row digest in `original_row_sha256`. The reader reconstructs the initial record and checks one-based `changed_instructions` and B0 `original_batch_sha256` against the original files. A first pass through the frozen writer's conversion functions used conditional decisions in memory. The two actual Linux archives were checked separately.
+
+**SYNTHETIC only.** A disposable combined fixture had 17,312 sample cells and 2,164 greedy cells, totaling 30,024 instruction bits. Each sampled stage had 16 correct prompts out of 4,328 at the frozen draw, range 0–16, and all six paired changes stayed zero across 676 pairs. Rehashing a modified source batch failed the join. This tests the eight-seed path without implying that any sampled study results exist.
+
+The report lists every bit change with the stage, mode, seed, key, instruction position and both strict decisions. It excludes answer text. Each Linux archive failed with the Windows configuration or its own sidecar supplied as the external pin. Both Windows archives failed with the Linux pin. Rechecked all four archive file hashes against engineering record `220e641`. The formal join also rejects the twin flags and 76564 source marker from `32cc7b4`.
+
 ## B0 strict-prompt summary
 
-Run `python -m analysis --b0 campaign.json --output report.json`. The UTF-8 manifest uses `schema` = `cascade-b0-1`, explicit `kind`, `timing_only` = false, `metric` = `ifeval_prompt_strict`, and the following fields.
+Run `python -m analysis --b0 campaign.json --output report.json` with a SYNTHETIC fixture. For unversioned EXPERIMENT records add `--archive` for a HISTORICAL report. For current scoring use `--ifeval-rescore` as above. The older UTF-8 manifest uses `schema` = `cascade-b0-1`, explicit `kind`, `timing_only` = false, `metric` = `ifeval_prompt_strict`, and the following fields.
 
 - `prompt_keys` is the independent list of 541 distinct integer keys from the full benchmark. The timing subset is ineligible.
 - `stages` maps SFT, RLHF, IFRL and MathRL to objects with `revision` and `tokenizer_sha256` (one lowercase SHA-256 or a filename-to-digest map).
@@ -440,7 +512,7 @@ Run `python -m analysis --b0 campaign.json --output report.json`. The UTF-8 mani
 {"stage":"SFT","key":7,"mode":"sample","seed":1101,"correct":false,"truncated":false,"instruction_correct":[true,false]}
 ```
 
-Sample mode requires exactly one cell per stage × key × seed 1101–1108 (17,312 cells). Optional `greedy` mode requires null seeds and complete coverage (2,164 cells). Duplicate cells, extra keys, mixed modes/seeds, missing cells and timing-only data are rejected. Greedy has its own diagnostic section and receives no reference comparison.
+Sample mode requires exactly one cell per stage × key × seed 1101–1108 (17,312 cells). Optional `greedy` mode requires null seeds and complete coverage (2,164 cells). Duplicate cells, extra keys, mixed modes/seeds, missing cells and timing-only data are rejected. Greedy has its own diagnostic section and receives no reference comparison. An explicitly isolated greedy campaign must declare `"counts":{"sample":0,"greedy":2164}`. In this case the sampled section is null and the report has no sample seeds.
 
 The sampled section reports each prompt's avg@8 as a percent, stage accuracy, signed and absolute deviations from 70.8, 50.1, 90.4 and 92.1, and strict >2-point flags. All six stage pairs report later minus earlier prompt changes in points, improved/tied/declined counts over 541 keys, and 00/01/10/11 transitions paired by **both** key and seed over 4,328 cells. The latter are binary sample transitions. Prompt averages are never thresholded to create binary outcomes.
 

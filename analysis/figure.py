@@ -81,7 +81,7 @@ def display_data(report, *, s1_files=None):
         "expected labeled analysis report",
     )
     if report["kind"] != "SYNTHETIC":
-        from . import continuity
+        from . import continuity, ifeval
 
         if report["kind"] == "HISTORICAL":
             require(
@@ -89,6 +89,7 @@ def display_data(report, *, s1_files=None):
             )
             continuity.historical(report)
         check_merge(report.get("merge"), s1_files=s1_files)
+        ifeval.check_export(report, s1_files)
         source_join(dict(report, kind="EXPERIMENT"), report["merge"]["s1_source_id"])
         source_join(report.get("plan"), report["s1_source_id"], required=False)
         source_join(report.get("stage2_protocol"), report["s1_source_id"])
@@ -542,7 +543,7 @@ def figure(report, *, s1_files=None):
         else report["kind"] + "   •   Conditional on one merged S1."
     )
     if report["kind"] == "EXPERIMENT":
-        source += f"   •   Snapshot {report['continuity']['head'][:12]}"
+        source += f"   •   Snapshot {report['continuity']['head'][:12]}   •   IFEval {report['ifeval_protocol_id'][:12]}"
     text(0.05, 0.039, source, 10, ALERT if synthetic else BODY)
     text(
         0.95,

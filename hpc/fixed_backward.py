@@ -116,7 +116,7 @@ def gradient_report(grads):
                 norms=norms, cpu_norm=math.sqrt(math.fsum(squares)))
 
 
-def one(model, batch, params):
+def one(model, batch, params, observer=None):
     # Observe leaf gradients before addition to .grad and accumulated tensors after.
     incoming = {}
 
@@ -126,7 +126,8 @@ def one(model, batch, params):
 
     hooks = [p.register_hook(lambda g, n=name: capture(n, g)) for name, p in params.items()]
     try:
-        current, entropy = token_logps(model, batch, entropy=True)
+        current, entropy = (observer.forward(model, batch) if observer
+                            else token_logps(model, batch, entropy=True))
         num, *_ = token_objective(current, batch["old"], batch["sampling"], batch["advantages"],
                                   batch["reference"], 0.2, 0.0)
         # CascadeTrainer._compute_loss and the Transformers accumulation division.
@@ -137,7 +138,8 @@ def one(model, batch, params):
         for hook in hooks:
             hook.remove()
     need(set(incoming) == set(params), "missing leaf gradient")
-    return dict(inputs=state_hash(batch), forward=state_hash([current, entropy]),
+    extra = observer.observe(batch, current, num, loss, incoming, params) if observer else {}
+    return dict(inputs=state_hash(batch), forward=state_hash([current, entropy]), **extra,
                 loss=loss.item(), loss_hash=state_hash(loss),
                 backward=gradient_report({k: incoming[k] for k in params}),
                 accumulated=gradient_report({k: p.grad for k, p in params.items()}))
@@ -157,7 +159,7 @@ def differences(a, b):
     return result
 
 
-def experiment(model, batches, rng, out, expected_policy):
+def experiment(model, batches, rng, out, expected_policy, observer=None):
     params = {n: p for n, p in model.named_parameters() if p.requires_grad}
     device = next(iter(params.values())).device
     buffers = {n: b.detach().clone() for n, b in model.named_buffers()}
@@ -182,10 +184,12 @@ def experiment(model, batches, rng, out, expected_policy):
             need(start == frozen and all(p.grad is None for p in params.values()), "nonidentical start")
             print("begin", label, rep, start, flush=True)
             rows = out/f"{label}-{rep}.jsonl"
+            if observer:
+                observer.begin(indices)
             with rows.open("x") as f:
                 for i in indices:
                     before = rng_hash(rng)
-                    result = one(model, on_device(batches[i], device), params)
+                    result = one(model, on_device(batches[i], device), params, observer)
                     result.update(micro=i, rng_before=before, rng_after=rng_hash(rng))
                     f.write(json.dumps(result, sort_keys=True, allow_nan=False)+"\n")
                     f.flush()
@@ -203,17 +207,17 @@ def experiment(model, batches, rng, out, expected_policy):
                  and state_hash(dict(model.named_buffers())) == frozen["buffers"]
                  and state_hash(batches) == frozen["inputs"], "mutation")
             end = result["accumulated"]
+            evidence = observer.finish() if observer else {}
             summary["runs"].append(dict(condition=label, rep=rep, count=len(indices), sha256=file_sha256(rows),
-                                        initial=start, final_gradient=end["gradient"],
+                                        initial=start, final_gradient=end["gradient"], **evidence,
                                         norm=end["norms"][0], cpu_norm=end["cpu_norm"]))
             print("end", label, rep, end["norms"], end["cpu_norm"], flush=True)
     return summary
 
 
-def main():
+def load_experiment():
     need(os.environ.get("SLURM_JOB_PARTITION") == "c12m85-a100-1" and torch.cuda.device_count() == 1
          and "A100" in torch.cuda.get_device_name(0) and torch.cuda.is_bf16_supported(), "single A100")
-    OUT.mkdir(exist_ok=False)
     spec = archive(SOURCE)
     base = Path(".cache/huggingface/hub/models--Qwen--Qwen3-1.7B/snapshots") / train.QWEN["revision"]
     fingerprint = model_fingerprint(base)
@@ -245,13 +249,24 @@ def main():
     model.train()
     need(state_hash(model.state_dict()) == prior["policy"], "step 8 policy identity")
     restore_rng(rng)
+    return model, batches, rng, prior["policy"]
+
+
+def freeze_old(model, batches):
+    device = next(model.parameters()).device
     with torch.no_grad():
         for b in batches:
             old, _ = token_logps(model, on_device(b, device))
             # Step 3 policy and original vLLM token logps are unavailable.
             # Unit IS correction is a fixed proxy, never a reconstructed trajectory.
             b.update(old=old.cpu(), sampling=old.cpu().clone())
-    result = experiment(model, batches, rng, OUT, prior["policy"])
+
+
+def main():
+    OUT.mkdir(exist_ok=False)
+    model, batches, rng, policy = load_experiment()
+    freeze_old(model, batches)
+    result = experiment(model, batches, rng, OUT, policy)
     result.update(source_job="76564", weights_step=8, data_step=4, source_sha256=PINS,
                   job=os.environ["SLURM_JOB_ID"], device=torch.cuda.get_device_name(0), torch=torch.__version__,
                   attention=model.config._attn_implementation, train_dtype=str(next(p for p in model.parameters()

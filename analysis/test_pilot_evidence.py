@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from . import pool, synthetic_evidence as sim
+from . import ifeval, pool, synthetic_evidence as sim
 from .inputs import document, records
 from .s1 import file_hash
 from .snapshots import Archive, pilot_evidence
@@ -133,6 +133,10 @@ class SyntheticPilot(TestCase):
                 self.verify(corrupted)
 
     def test_pilot_source_and_order(self):
+        corrupt = deepcopy(self.main)
+        corrupt["p1_evidence"]["cells"][1][ifeval.ID] = "f" * 64
+        with self.assertRaisesRegex(ValueError, "mixed IFEval"):
+            self.verify(corrupt)
         for field in (
             "protocol_id",
             "s1_source_id",

@@ -326,6 +326,7 @@ def _summarize(doc, runs, pool_audit):
         report["stage2_protocol"] = doc["stage2_protocol"]
     if doc["kind"] == "EXPERIMENT":
         report["continuity"] = doc["continuity"]
+        report["ifeval_protocol_id"] = doc["ifeval_protocol_id"]
     if balanced:
         # R uses one new batch per eight updates. Its paired endpoint contrasts
         # describe both the repetition and the change in fresh prompt coverage.

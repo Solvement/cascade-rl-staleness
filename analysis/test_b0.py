@@ -109,6 +109,22 @@ class SyntheticB0(unittest.TestCase):
         self.assertIsNone(out["greedy"])
         self.assertFalse(out["sample"]["stages"]["SFT"]["over_two_points"])
 
+    def test_explicit_greedy_only_is_separate(self):
+        greedy = [r for r in campaign() if r["mode"] == "greedy"]
+        self.write(greedy)
+        with self.assertRaisesRegex(ValueError, "missing cell"):
+            b0(self.path)
+        self.doc["counts"] = {"sample": 0, "greedy": 2164}
+        self.path.write_text(json.dumps(self.doc), encoding="utf-8")
+        result = b0(self.path)
+        self.assertIsNone(result["sample"])
+        self.assertFalse(result["sample_seeds"])
+        self.assertEqual(result["greedy"]["cells"], 2164)
+        self.assertNotIn("reference_pct", result["greedy"]["stages"]["SFT"])
+        self.write(greedy[:-1])
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            b0(self.path)
+
     def test_missing_or_duplicate_even_if_counts_match(self):
         rows = list(campaign())
         for partial in (rows[1:], rows[:-1]):
