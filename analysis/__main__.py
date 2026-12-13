@@ -10,6 +10,8 @@ from .e0 import convert, diagnostic
 from .inputs import document
 from .report import analyze
 from .synthetic import fixture
+from . import pool
+from .pool_exchange import audit_file
 
 
 def main():
@@ -17,16 +19,24 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument(
         "--demo",
-        choices=("kl", "k", "dual", "v22", "balanced"),
+        choices=("kl", "k", "dual", "v22", "balanced", "e352"),
         help="analyze SYNTHETIC fixture",
     )
     source.add_argument(
         "--emit-fixture",
-        choices=("kl", "k", "dual", "v22", "balanced"),
+        choices=("kl", "k", "dual", "v22", "balanced", "e352"),
         help="print SYNTHETIC input",
     )
     source.add_argument("--synthetic-input", type=Path)
     source.add_argument("--experiment-input", type=Path)
+    source.add_argument(
+        "--pool-audit", type=Path, help="check de-identified e352 traces only"
+    )
+    parser.add_argument(
+        "--archive",
+        action="store_true",
+        help="explicit replay of pre-e352 EXPERIMENT data",
+    )
     source.add_argument(
         "--e0-metrics", type=Path, help="audit one diagnostic metrics JSONL"
     )
@@ -41,6 +51,16 @@ def main():
     try:
         if args.e0:
             result = convert(args.e0)
+            if (
+                result["kind"] == "EXPERIMENT"
+                and result["schema"] != "cascade-e0-partial-1"
+            ):
+                if (result["schema"] == pool.EXPORT) == args.archive:
+                    raise ValueError(
+                        "expected e352 evidence or explicit --archive for historical replay"
+                    )
+        elif args.pool_audit:
+            result = audit_file(document(args.pool_audit))
         elif args.e0_metrics:
             result = diagnostic(args.e0_metrics)
         elif args.b0:
@@ -55,6 +75,13 @@ def main():
             if not isinstance(doc, dict) or doc.get("kind") != expected:
                 raise ValueError(f"expected {expected} input")
             result = analyze(doc)
+            if (
+                args.experiment_input
+                and (doc.get("schema") == pool.EXPORT) == args.archive
+            ):
+                raise ValueError(
+                    "expected e352 evidence or explicit --archive for historical replay"
+                )
         # Show the source label even in a truncated preview of a large report.
         payload = json.dumps(
             {"kind": result["kind"], **result}, allow_nan=False, separators=(",", ":")

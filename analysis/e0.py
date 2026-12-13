@@ -20,6 +20,7 @@ from .design import (
 )
 from .systems import diagnostics
 from .formal import check_merge, evidence, check_evidence
+from . import pool
 from .records import (
     read,
     DOMAINS,
@@ -60,13 +61,17 @@ FIELDS = (
 PANELS = {"ifeval": IF_N, "math500": MATH_N}
 
 
-def metrics(path, k=None, config=None):
+def metrics(path, k=None, config=None, *, e352=False):
     """Sanitized scalar audit for v1 diagnostics or v2 metrics, before any joining."""
     seen, observed, missing = {}, [], defaultdict(list)
     duplicates = 0
     for row in records(path):
         step = row.get("step")
         require(count(step, END) and step > 0, "missing or invalid update step")
+        if e352:
+            require(
+                step == len(observed) + 1, "e352 requires a contiguous consumed prefix"
+            )
         digest = sha256(json.dumps(row, sort_keys=True).encode()).digest()
         if step in seen:
             require(seen[step] == digest, f"conflicting duplicate update {step}")
@@ -137,6 +142,8 @@ def metrics(path, k=None, config=None):
         observation = {name: row[name] for name in FIELDS if row.get(name) is not None}
         if config is not None:
             observation.update(diagnostics(row))
+        if e352 and all(field in row for field in ("generation_policy_step", "repeat")):
+            observation.update(pool.group_fields(row))
         observed.append(observation)
     return {
         "observations": sorted(observed, key=lambda x: x["step"]),
@@ -509,6 +516,7 @@ def convert(path):
 
     shared["formal"] = spec["kind"] == "EXPERIMENT"
     plan = spec.get("plan")
+    amended = False
     grid = GRID
     if (
         any(key in spec for key in ("plan", "protocol", "protocol_id"))
@@ -524,6 +532,12 @@ def convert(path):
                 plan, protocol, spec.get("protocol_id"), kind=spec["kind"]
             )
             out.update(protocol_id=spec["protocol_id"], stage2_protocol=protocol)
+            amended = "math_pool" in protocol
+            if amended:
+                pool.check_pool(protocol["math_pool"], spec)
+                if "pool_history" in spec:
+                    require(string(spec["pool_history"]), "expected e352 history path")
+                    out["pool_history"] = document(path.parent / spec["pool_history"])
         require(string(spec.get("merge")), "missing path to S1 merge.json")
         merge = document(path.parent / spec["merge"])
         validate_merge(merge, shared["model_id"])
@@ -544,6 +558,11 @@ def convert(path):
                     for f in ("source_id", "merged_to_reload_max_abs", "repeat_max_abs")
                 }
             )
+
+    require(
+        amended or ("pool_history" not in spec and "math_pool" not in spec),
+        "e352 evidence without frozen math_pool",
+    )
 
     def checkpoint(entry, adapter, label, require_kl):
         require(isinstance(entry, dict), f"{label}: invalid checkpoint")
@@ -626,6 +645,14 @@ def convert(path):
                 issues.append(f"run {i}: missing metrics file")
             continue
         require(key not in seen, f"duplicate run {key}")
+        if amended:
+            pool.check_pool(config.get("math_pool"), raw, config)
+            require(
+                config.get("kind", spec["kind"]) == spec["kind"],
+                "e352 run kind mismatch",
+            )
+        else:
+            require("math_pool" not in config, "e352 run with archived protocol")
         seen.add(key)
         stage, k, seed = key
         name = run_id(*key)
@@ -633,6 +660,11 @@ def convert(path):
             f: config[f] for f in ("stage", "k", "seed", "beta", "data_sha256", "batch")
         }
         arm.update(updates=[], evals=[])
+        if amended:
+            arm.update(
+                math_pool=config["math_pool"],
+                run_sha256=sha256((directory / "run.json").read_bytes()).hexdigest(),
+            )
         if plan:
             if is_balanced(plan):
                 arm.update(
@@ -675,7 +707,17 @@ def convert(path):
         if not source.is_file():
             issues.append(f"{name}: missing metrics file")
         else:
-            audit = metrics(source, k, config)
+            audit = metrics(source, k, config, e352=amended)
+            if amended:
+                rows = audit["observations"]
+                if rows and all("prompt_ids" in row for row in rows):
+                    actual = pool.digest([i for row in rows for i in row["prompt_ids"]])
+                    for source_record in (raw, config):
+                        require(
+                            source_record.get("order_sha256", actual) == actual,
+                            "wrong consumed order digest",
+                        )
+                    arm["order_sha256"] = actual
             if audit["missing_fields"]:
                 issues.append(
                     f"{name}: missing training fields {sorted(audit['missing_fields'])}"
@@ -724,7 +766,15 @@ def convert(path):
     if issues:
         out.update(schema="cascade-e0-partial-1", issues=issues)
     else:
-        out["schema"] = BALANCED if is_balanced(plan) else CURRENT if plan else LEGACY
+        out["schema"] = (
+            pool.EXPORT
+            if amended
+            else BALANCED
+            if is_balanced(plan)
+            else CURRENT
+            if plan
+            else LEGACY
+        )
         if plan:
             read(
                 out

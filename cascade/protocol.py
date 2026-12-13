@@ -8,6 +8,7 @@ from time import time_ns
 from decimal import Decimal, ROUND_FLOOR
 
 from cascade.provenance import content_id, model_fingerprint, require_stage1
+from cascade.math_pool import check_pool, descriptor
 
 STAGE2 = ("P1", "I1", "I2", "R")
 CUTS = ("R", "endpoints_5_to_4", "I2_second_pair", "k2", "B0_sampled")
@@ -46,6 +47,8 @@ def p1_gate(runs, lr, budget_ok):
 
 
 def check_balanced(p):
+    if "math_pool" in p:
+        check_pool(p)
     # Compare canonical JSON to distinguish booleans and floats from integer counts.
     check(content_id({key: p.get(key) for key in BALANCED}) == content_id(BALANCED),
           "Require the full five-seed balanced design")
@@ -70,7 +73,7 @@ def freeze_balanced(path, *, stage1_id, batch, shared_lr, budget_ok, p1, if_cade
     gate = p1_gate(p1, shared_lr, budget_ok)
     check(gate["action"] == "eligible_for_review", "Cannot freeze before G1")
     p = dict(BALANCED, stage1_id=stage1_id, batch=batch, shared_lr=shared_lr, budget_ok=budget_ok,
-             p1=p1, grid_pp=gate["grid_pp"], if_cadence=if_cadence)
+             p1=p1, grid_pp=gate["grid_pp"], if_cadence=if_cadence, math_pool=descriptor())
     if initial_p1 is not None:
         p["initial_p1"] = initial_p1
     if synthetic:

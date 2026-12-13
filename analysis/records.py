@@ -19,6 +19,8 @@ from .design import (
     validate_protocol,
 )
 from .metrics import crossing
+from . import pool
+from .pool_exchange import from_export
 from .formal import check_reference, check_merge, check_evidence
 from .systems import systems
 
@@ -415,9 +417,13 @@ def read_run(key, raw, doc, baseline, base_errors):
 
 
 def read(doc):
+    return read_with_pool(doc)[0]
+
+
+def read_with_pool(doc):
     if (
         not isinstance(doc, dict)
-        or doc.get("schema") not in (LEGACY, CURRENT, BALANCED)
+        or doc.get("schema") not in (LEGACY, CURRENT, BALANCED, pool.EXPORT)
         or doc.get("kind") not in ("SYNTHETIC", "EXPERIMENT")
     ):
         raise ValueError("expected versioned Cascade input with explicit kind")
@@ -427,11 +433,18 @@ def read(doc):
         raise ValueError("missing shared S1/cache identity")
     if not isinstance(doc.get("runs"), list) or not isinstance(doc.get("s1"), dict):
         raise ValueError("expected runs array and S1 object")
-    balanced = doc["schema"] == BALANCED
+    balanced = doc["schema"] in (BALANCED, pool.EXPORT)
+    frozen = doc.get("stage2_protocol")
+    amended = doc["schema"] == pool.EXPORT
+    require(
+        amended == (isinstance(frozen, dict) and "math_pool" in frozen)
+        and (amended or ("pool_history" not in doc and "math_pool" not in doc)),
+        "e352 schema and frozen math_pool disagree",
+    )
     require(
         balanced == is_balanced(doc.get("plan")), "schema and declared design disagree"
     )
-    if doc["schema"] in (CURRENT, BALANCED):
+    if doc["schema"] == CURRENT or balanced:
         grid = schedule(doc.get("plan"))
         require(
             "kl_domains" in doc
@@ -488,11 +501,23 @@ def read(doc):
             and ref["responses_sha256"] == doc["cache_id"],
             "KL reference model or cache mismatch",
         )
-    if doc["schema"] in (CURRENT, BALANCED) and doc["kind"] == "EXPERIMENT":
+    if (doc["schema"] == CURRENT or balanced) and doc["kind"] == "EXPERIMENT":
         check_merge(doc["merge"])
         check_reference(ref)
         check_evidence(doc["s1"], 0, ref, allow_savings=False, require_kl=True)
     baseline = checkpoint(doc["s1"], 0, None, errors, True, dual)
-    return {
+    audit = from_export(doc) if amended else None
+    parsed = {
         key: read_run(key, raw_runs.get(key), doc, baseline, errors) for key in grid
     }
+    if audit:
+        for run in parsed.values():
+            if (
+                run["present"]
+                and audit["runs"][run["id"]]["status"] != "complete"
+                and not run["failed"]
+            ):
+                run["complete"] = False
+                run["failed"] = True
+                run["errors"].append("producer did not verify complete consumption")
+    return parsed, audit

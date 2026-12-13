@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["schema", "kind", "s1_id", "cache_id", "s1", "runs"],
   "properties": {
-    "schema": {"enum": ["cascade-v2.1-1","cascade-v2.2-1","cascade-balanced-1"]},
+    "schema": {"enum": ["cascade-v2.1-1","cascade-v2.2-1","cascade-balanced-1","cascade-balanced-e352-1"]},
     "plan": {"$ref":"#/$defs/plan"},
     "protocol_id":{"$ref":"#/$defs/hash"}, "stage2_protocol":{"type":"object"},
     "merge": {
@@ -47,7 +47,44 @@
       "else":{"properties":{"stage2_protocol":{"properties":{"kind":{"const":"SYNTHETIC"}}}}}
     },
     {
-      "if":{"properties":{"schema":{"const":"cascade-balanced-1"}}},
+      "if":{"properties":{"schema":{"const":"cascade-balanced-e352-1"}}},
+      "then":{"properties":{
+        "plan":{"properties":{"batch":{"const":8},"math_pool":{"$ref":"#/$defs/mathPool"}}},
+        "stage2_protocol":{"required":["math_pool"],"properties":{"batch":{"const":8},"math_pool":{"$ref":"#/$defs/mathPool"}}},
+        "pool_history":{"oneOf":[
+          {"$ref":"#/$defs/poolExchange","properties":{"runs":{"items":{"properties":{"stage":{"enum":["G0","P1"]}}}}}},
+          {"$ref":"#/$defs/producerPool"}
+        ]},
+        "runs":{"items":{
+          "required":["data_sha256","math_pool","training_audit"],
+          "properties":{
+            "batch":{"const":8},"data_sha256":{"$ref":"#/$defs/poolHash"},
+            "math_pool":{"$ref":"#/$defs/mathPool"},"run_sha256":{"$ref":"#/$defs/hash"},
+            "order_sha256":{"$ref":"#/$defs/hash"},
+            "training_audit":{"type":"object","required":["observations"],"properties":{
+              "observations":{"type":"array","maxItems":144,"items":{"$ref":"#/$defs/poolObservation"}},
+              "duplicates":{"const":0}
+            }}
+          },
+          "if":{"properties":{"status":{"const":"complete"}}},
+          "then":{"required":["order_sha256"],"properties":{"training_audit":{"properties":{
+            "observations":{"minItems":144,"items":{"required":["prompt_ids","prompt_groups","active_groups"]}}
+          }}}}
+        }}
+      }},
+      "else":{"properties":{"math_pool":false,"pool_history":false,"stage2_protocol":{"properties":{"math_pool":false}}}}
+    },
+    {
+      "if":{"properties":{"schema":{"const":"cascade-balanced-e352-1"},"kind":{"const":"EXPERIMENT"}}},
+      "then":{
+        "properties":{"pool_history":{"$ref":"#/$defs/producerPool","properties":{"kind":{"const":"OBSERVED"}}},
+                      "runs":{"items":{"required":["run_sha256"]}}},
+        "if":{"properties":{"runs":{"contains":{"properties":{"status":{"const":"complete"}}}}}},
+        "then":{"required":["pool_history"]}
+      }
+    },
+    {
+      "if":{"properties":{"schema":{"enum":["cascade-balanced-1","cascade-balanced-e352-1"]}}},
       "then":{
         "required":["stage2_protocol","protocol_id"],
         "properties":{
@@ -73,7 +110,7 @@
       }}
     },
     {
-      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1"]},"kind":{"const":"EXPERIMENT"}}},
+      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1","cascade-balanced-e352-1"]},"kind":{"const":"EXPERIMENT"}}},
       "then":{"properties":{
         "merge":{"required":["source_id","merged_to_reload_max_abs","repeat_max_abs"]},
         "kl_reference":{"required":["formal","token_sha256","sources_sha256"],"properties":{
@@ -85,7 +122,7 @@
       }}
     },
     {
-      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1"]}}},
+      "if":{"properties":{"schema":{"enum":["cascade-v2.2-1","cascade-balanced-1","cascade-balanced-e352-1"]}}},
       "then":{
         "required":["plan","kl_domains","merge"],
         "properties":{
@@ -132,6 +169,72 @@
     }
   },
   "$defs": {
+    "poolHash":{"const":"e607fd8dd450dd38d1a40609bee8603bc455e9e61010f616e2cc8bd92e906351"},
+    "mathPool":{
+      "type":"object","additionalProperties":false,
+      "required":["revision","eligible_count","batch_prompts","filter_sha256","pool_sha256"],
+      "properties":{
+        "revision":{"const":"e352"},"eligible_count":{"const":1922},"batch_prompts":{"const":8},
+        "filter_sha256":{"const":"a59eb60951f9d9151c2437c99247e3d7b1d9162bfc1dc4a8e8ccea0852556e8a"},
+        "pool_sha256":{"$ref":"#/$defs/poolHash"}
+      }
+    },
+    "poolObservation":{
+      "type":"object","required":["step","generation_policy_step","reuse"],
+      "properties":{
+        "step":{"type":"integer","minimum":1,"maximum":144},
+        "generation_policy_step":{"type":"integer","minimum":0,"maximum":143},
+        "reuse":{"type":"integer","minimum":1,"maximum":8},
+        "prompt_ids":{"type":"array","minItems":8,"maxItems":8,"uniqueItems":true,"items":{"type":"integer","minimum":0,"maximum":1921}},
+        "active_groups":{"type":"integer","minimum":0,"maximum":8},"prompt_groups":{"const":8},
+        "frac_reward_zero_std":{"type":"number","minimum":0,"maximum":1}
+      }
+    },
+    "groupCounts":{
+      "type":"object","required":["groups","zero"],
+      "properties":{"groups":{"type":"integer","minimum":0,"maximum":1152},"zero":{"type":"integer","minimum":0,"maximum":1152}}
+    },
+    "indices":{"type":"array","maxItems":1152,"items":{"type":"integer","minimum":0,"maximum":1921}},
+    "producerPool":{
+      "type":"object","required":["kind","math_pool","complete_prompts","intersections","runs"],
+      "properties":{
+        "kind":{"enum":["OBSERVED","SYNTHETIC"]},"math_pool":{"$ref":"#/$defs/mathPool"},
+        "complete_prompts":{"const":1920},"intersections":{"type":"object","additionalProperties":{"type":"integer","minimum":0}},
+        "runs":{"type":"array","minItems":1,"items":{
+          "type":"object","required":["stage","k","seed","job","terminal","status","complete","steps","indices","fresh","counts","order_sha256","model_id","run_sha256"],
+          "properties":{
+            "stage":{"enum":["G0","P1","I1","I2","R"]},"k":{"enum":[1,2,4,8]},"seed":{"enum":[1,2,3,4,5,42,101,102]},
+            "terminal":{"type":"string","minLength":1},"complete":{"type":"boolean"},"steps":{"type":"integer","minimum":0,"maximum":144},
+            "status":{"enum":["complete","crashed","nonfinite","incomplete"]},
+            "indices":{"$ref":"#/$defs/indices"},"fresh":{"$ref":"#/$defs/indices","uniqueItems":true},
+            "order_sha256":{"$ref":"#/$defs/hash"},"run_sha256":{"$ref":"#/$defs/hash"},"model_id":{"$ref":"#/$defs/hash"},
+            "counts":{"type":"object","required":["initial","updated","consumed"],"properties":{
+              "initial":{"$ref":"#/$defs/groupCounts"},"updated":{"$ref":"#/$defs/groupCounts"},"consumed":{"$ref":"#/$defs/groupCounts"}
+            }}
+          },
+          "if":{"properties":{"stage":{"enum":["P1","I1","I2","R"]}}},
+          "then":{"required":["protocol_id"],"properties":{"protocol_id":{"$ref":"#/$defs/hash"}}}
+        }}
+      }
+    },
+    "poolExchange":{
+      "type":"object","required":["schema","kind","math_pool","model_id","runs"],
+      "properties":{
+        "schema":{"const":"cascade-pool-e352-1"},"kind":{"enum":["EXPERIMENT","SYNTHETIC"]},
+        "math_pool":{"$ref":"#/$defs/mathPool"},"model_id":{"$ref":"#/$defs/hash"},
+        "runs":{"type":"array","items":{
+          "type":"object","required":["stage","k","seed","status","model_id","data_sha256","observations"],
+          "properties":{
+            "stage":{"enum":["G0","P1","I1","I2","R"]},"k":{"enum":[1,2,4,8]},
+            "seed":{"type":"integer","minimum":0,"maximum":4294967295},
+            "status":{"enum":["complete","crashed","incomplete","nonfinite"]},
+            "model_id":{"$ref":"#/$defs/hash"},"data_sha256":{"$ref":"#/$defs/poolHash"},
+            "order_sha256":{"$ref":"#/$defs/hash"},
+            "observations":{"type":"array","maxItems":144,"items":{"$ref":"#/$defs/poolObservation"}}
+          }
+        }}
+      }
+    },
     "sources":{"type":"object","required":["math","if"],"maxProperties":2,"additionalProperties":{"$ref":"#/$defs/hash"}},
     "evidence":{
       "type":"object","required":["step","formal","adapter_id","model_id"],

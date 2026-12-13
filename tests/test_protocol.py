@@ -72,7 +72,7 @@ def test_capacity_cut_order():
 
 
 @pytest.mark.parametrize("stage", ["P1", "I1", "I2", "R"])
-def test_stage2_fails_closed(stage, tmp_path):
+def test_stage2_fails_closed(stage, tmp_path, monkeypatch):
     args = NS(model=None, stage=stage, stage1_id=None)
     with pytest.raises(ValueError, match="merged"):
         validate_stage2(args)
@@ -109,6 +109,13 @@ def test_stage2_fails_closed(stage, tmp_path):
         options = dict(stage1_id=expected, batch=8, shared_lr=1e-5, budget_ok=True,
                        p1=pilot(), if_cadence="full")
         args.protocol_id = freeze_balanced(args.protocol, **options)
+        # A real Windows clock tick can encompass both write and validation.
+        # Prove the exact boundary and simulate only the subsequent read time.
+        stamp = json.loads(args.protocol.read_bytes())["frozen_at_ns"]
+        monkeypatch.setattr("cascade.protocol.time_ns", lambda: stamp)
+        with pytest.raises(ValueError, match="earlier"):
+            validate_stage2(args)
+        monkeypatch.setattr("cascade.protocol.time_ns", lambda: stamp+1)
         for k in ((1, 2, 4, 8) if stage == "I1" else (8,)):
             limit = 5 if stage == "I1" else 2
             for s in range(1, limit+1):

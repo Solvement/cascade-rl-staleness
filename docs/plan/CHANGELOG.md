@@ -8,6 +8,7 @@ v2.2 archived unchanged as docs/plan/history/PLAN-v2.2.md. Amended text in PLAN.
 3. Compute-saving reductions removed: n = 4 fallback, 8 A100-h IF-KL cap, seed cut 5 -> 4. Safety items kept: provisioning breaker, checkpoints every 8 updates, 6 h job caps. Cuts now only for wall-clock deadline risk.
 4. Budget: I1 about 70 A100-h (3.5/run incl. evals); total about 110-150 of about 286.
 5. Quality bar added to §1: top-venue result; completeness, full eval panel, logs and reproducibility over saving compute.
+6. S1 76343 failure and replacement rule (2026-12-12; e362, pre-fixed at e0-rl-stack 4a35b35, reviewed at review-plan-rl 6a5899b): 76343 recorded as FAILED (SIGABRT at CUDA free after step 96; OOD NonZeroExitCode), not merged, not scored for acceptance; failed artifacts and the 49/50 blind review are diagnostic only; valid replacement = first full from-scratch run on the repaired original base with the same config and normal process, Slurm job and .batch exits; new eight-step check and blind review; strict resume check separate; twin drift = stop and judge; pi_1 ID, +5 gate, reference check and dual KL unchanged; P1 paused until the replacement passes; B0 continues. Decision record: history/s1-76343-decision.md.
 
 ## v2.2 (2026-12-12), consolidating v2 + v2.1 + launch contract + v2.2 amendment as modified by Google review 890f9ca
 

@@ -1,6 +1,6 @@
 # Offline E0 conversion, B0 summary and I1/I2/R analysis
 
-**SYNTHETIC recovery and local diagnostic validation only.** The balanced decision for item 6 (e297) changes the run matrix in §3–§5.1 of `9c8c4f2:docs/plan/PLAN.md`. It retains the P1 gain grid, matching rules and decision thresholds. The archived v2.1 and v2.2 paths retain their original row sets. All seed inference conditions on one reloaded merged S1. H2 checks prediction and cannot establish mediation.
+**SYNTHETIC recovery and local diagnostic validation only.** The e352 amendment in `f47c233:docs/plan/PLAN.md` fixes the training pool and batch within the balanced design. It retains the P1 gain grid, matching rules and decision thresholds. The archived v2.1 and v2.2 paths retain their original row sets. All seed inference conditions on one reloaded merged S1. H2 checks prediction and cannot establish mediation.
 
 ## Run locally
 
@@ -10,6 +10,10 @@ From the repository root, use Python 3.10+ with NumPy 1.22+ and SciPy on CPU. Ve
 python -m unittest discover -s analysis -t . -v
 python -m analysis.verify_e0
 python -m analysis.verify_balanced
+python -m analysis.verify_pool
+python -m analysis --pool-audit analysis/examples/SYNTHETIC-e352-prefix.json
+python -m analysis --demo e352 --output "$env:TEMP/SYNTHETIC-e352-report.json"
+python -m analysis --emit-fixture e352 --output "$env:TEMP/SYNTHETIC-e352-input.json"
 python -m analysis --emit-fixture balanced --output "$env:TEMP/SYNTHETIC-balanced-input.json"
 python -m analysis --synthetic-input "$env:TEMP/SYNTHETIC-balanced-input.json" --output "$env:TEMP/SYNTHETIC-balanced-report.json"
 python -m analysis.figure --report "$env:TEMP/SYNTHETIC-balanced-report.json" --output "$env:TEMP/SYNTHETIC-balanced.png"
@@ -23,11 +27,59 @@ python -m analysis --synthetic-input "$env:TEMP/SYNTHETIC-k-input.json" --output
 
 Choose a new path each time. Without `--output` the CLI writes one JSON document to stdout. Every fixture and report starts with `kind`. Reserve `--experiment-input` exclusively for an E0 export labeled `EXPERIMENT` in a separate results directory. The CLI rejects a mismatched label and never overwrites an existing file. Exit 2 means invalid envelope, ambiguous run identity, duplicate JSON keys, I/O or argument error. Exit 0 means the report was produced. Inspect the status fields even on success.
 
+## e352 pool and consumption evidence
+
+The decision `pool-decision-e352.md` has SHA-256 `8fc0755cef345505a9dd74a55469a5e2e05c62f649661f59e015913450acfd66`. See review `7cc7e56` and plan v2.3. The producer summary reports 27,788 draws on 6,947 training questions. The counts with 0 through 4 successes are 1,214, 552, 566, 804 and 3,811. Keeping 1–3 successes gives **1,922 eligible rows**. The original 3,000 minimum **failed**. The amendment keeps that pool intact and fixes eight prompts per update, each with eight responses. There is no additional margin test. Deduplication and isolation from validation, KL and test data still require the producer's evidence.
+
+Include this exact object as `math_pool` in the protocol **before** hashing and in each training `run.json`. It also belongs in the pool evidence file. The validator compares all five fields to fixed values even if someone computes a new protocol ID. A run's `data_sha256` must equal `pool_sha256`. Any repeated names and aliases including `output_sha256`, `decisions_sha256` and `batch` must agree.
+
+```json
+{
+  "revision": "e352",
+  "eligible_count": 1922,
+  "batch_prompts": 8,
+  "filter_sha256": "a59eb60951f9d9151c2437c99247e3d7b1d9162bfc1dc4a8e8ccea0852556e8a",
+  "pool_sha256": "e607fd8dd450dd38d1a40609bee8603bc455e9e61010f616e2cc8bd92e906351"
+}
+```
+
+The canonical JSON digest of this descriptor alone is `9d6409dfbd0ea77bc15a4ac7079a97fae4eed0f0c5c7b992dacd6a0282fdd334`. Keep that check separate from the two file digests and the full protocol ID.
+
+### Minimal de-identified exchange
+
+1. Add `"pool_history":"pool-observed.json"` to the balanced E0 manifest alongside `protocol` and `protocol_id`. Use the producer's `OBSERVED` JSON object for any completed experimental run. Its shape is `$defs.producerPool` in [input.schema.json](../analysis/input.schema.json). The root contains `kind`, `math_pool`, `complete_prompts=1920`, `runs` and `intersections`. For the latter, use completed P1 and I1 seed streams, with lexically sorted string keys such as `101/2`. Do not include questions, responses or personal identifiers.
+2. Supply each cell once with `stage`, `k`, `seed`, `job`, `terminal`, `status`, `error`, `complete`, `steps`, `model_id`, `protocol_id` (optional for G0), `run_sha256` over the exact run file, `indices` in order of use, `fresh` in order of first sampling, `order_sha256` and `counts`. Hash the compact JSON array of consumed integer indices, including repeated R batches, using the serialization below. Each of `counts.initial`, `counts.updated` and `counts.consumed` records integer `zero` and `groups`. Include a complete k 8 G0, all four P1 cells and precisely the submitted I1, I2 and R cells. G0 and P1 remain auxiliary traces.
+3. Use `python -m analysis --pool-audit pool-observed.json` for a standalone audit. Only the full conversion joins this evidence to the runs. Use `python -m analysis --e0 manifest.json --output export.json` and then `python -m analysis --experiment-input export.json`. The join checks job, run hash, model, protocol, terminal evidence, steps, both orders and all group counts. The converter projects the eight ordered `groups[].prompt_id` values per update and checks group and exposure IDs. It retains the sidecar and projected observations in the export. Use `--archive` explicitly with either command to replay pre-e352 experimental inputs under their original schema. Never add new pool metadata to old runs.
+
+The [SYNTHETIC prefix example](../analysis/examples/SYNTHETIC-e352-prefix.json) uses `$defs.poolExchange` for a small step-level diagnostic. The standalone checker reserves this shape for fixtures. Neither an `EXPECTED_ONLY` projection nor a `SYNTHETIC` freeze or history can serve as experimental evidence.
+
+### Interpreting pool_audit
+
+The CPU check shuffles **all 1,922** zero-based row IDs before dropping the two-row tail. Thirty complete 64-prompt blocks yield **1,920 usable rows**. Independent reconstruction uses MT19937 words and forward swaps for the producer's epoch-zero permutation. A projected sequence can reject a mismatched observation. It cannot fill an absent one.
+
+| Stage | Cells | Fresh prompts per complete cell | Uses including reuse |
+| --- | --- | ---: | ---: |
+| G0 | seed 42, 16 updates | 128 | 128 |
+| P1 | k 1 and 8, seeds 101 and 102, 48 updates | 384 | 384 |
+| I1 | k 1, 2, 4 and 8, seeds 1–5, 144 updates | 1,152 | 1,152 |
+| I2 | k 8, seeds 1 and 2, same I1 stream | 1,152 | 1,152 |
+| R | k 8, seeds 1 and 2, 18 fresh batches each used eight times | 144 | 1,152 |
+
+I1 requires the same ordered stream without replacement across the four arms of each seed. The report computes ten I1 seed intersections and ten P1/I1 overlaps from verified common prefixes. Each entry records both lengths if available. A failed run keeps its consumed prefix and reason. Missing streams yield `unknown` and null intersections. A partial prefix cannot yield a complete comparison. The reader rejects contradictory orders, duplicate cells, gaps and incomplete evidence for a claimed completion. A failed parent terminal overrides an apparent training completion.
+
+For each step the zero-variance numerator is `prompt_groups - active_groups`. The initial phase counts newly sampled groups at `generation_policy_step=0`, the updated phase counts later new groups and the consumed phase includes every use. The initial denominator is 8 × k for a complete disjoint run and 8 for R. Absent counts stay unknown. In the full **SYNTHETIC** R fixture the first two fractions are 2/8 and 51/136. Their sum of counts gives 53/144 fresh groups and 424/1,152 including reuse. A failed partial cycle uses only observed repetitions.
+
+### Independent exchange check
+
+The tests and verification commands require the pinned Git objects locally. `python -m analysis.verify_pool` checks `19a5da4564693633051d0b87954aeb9e4be8e62d`, including the summary, both exchange files and the isolated producer freeze writer. The [saved EXPECTED_ONLY verification](../analysis/examples/EXPECTED-e352-verification.json) records the independently computed protocol ID `dc06cf29a5235037cc169c6f96ad190fad4beecf6cf41fd62a92b12a756770a4` for `SYNTHETIC-e352.json` and byte SHA-256 `1367fb75d3d2e6ad9c72411ad0eb90aa5b743ee1ef6af1b0d0811ed5e24e7ad4` for `EXPECTED-e352.json`. All 6,656 projected indices in eight streams, their digests and 28 projected intersections matched. A fresh SYNTHETIC write with the same P1 evidence passed the consumer with a new timestamp and ID. All 93 CPU tests passed, including negative joins, failed prefixes, both R denominators and unchanged H1/H2 on paired fixtures.
+
+**File bytes not independently verified.** The two pinned values agree with the producer summary. This offline check did not open or hash `math_filtered.decisions.jsonl`, `math_filtered.jsonl`, `math_filtered.summary.json` or `math_train.jsonl`. Actual intersections and zero-variance fractions remain unknown pending de-identified run records and the producer's audit of response rewards. No model output or formal training result was collected here.
+
 ## Balanced design
 
 Preview the [complete SYNTHETIC example](../analysis/examples/SYNTHETIC-balanced.png) and [failed or missing arms](../analysis/examples/SYNTHETIC-balanced-incomplete.png). The complete plot uses exactly the observations in `python -m analysis --demo balanced`. The partial example has 17 of 20 I1 runs complete. The two examples contain no training evidence.
 
-The input schema is `cascade-balanced-1` and the output schema is `cascade-report-balanced-1`. Use `plan.design="balanced"`, `i1_counts=[5,5,5,5]`, `i1_seeds=[1,2,3,4,5]`, `r_count=2` and `i2_count=2`. This defines 24 distinct stage/k/seed cells. The reader constructs the expected set from the freeze, even with no observed rows. The schema allows incomplete exports so that reports can list missing arms. Neither a missing arm nor a failed match changes the frozen set.
+The input schema is `cascade-balanced-e352-1` for the frozen pool and `cascade-balanced-1` for archived balanced runs. Both use `cascade-report-balanced-1` for output. The new report identifies `protocol="frozen_balanced_e352"` and adds `pool_audit`. Use `plan.design="balanced"`, `i1_counts=[5,5,5,5]`, `i1_seeds=[1,2,3,4,5]`, `r_count=2` and `i2_count=2`. This defines 24 distinct stage/k/seed cells. The reader constructs the expected set from the freeze, even with no observed rows. The schema allows incomplete exports so that reports can list missing arms. Neither a missing arm nor a failed match changes the frozen set.
 
 | Stage | Declared cells | Use |
 | --- | --- | --- |
@@ -48,6 +100,7 @@ The balanced `stage2_protocol` must contain every field in this table. The reade
 | `i2_count`, `r_count` | Both `2` |
 | `if_cadence`, `frozen_at_ns` | `"full"` or `"sparse"` and the original positive Unix nanosecond timestamp, both identical to the plan |
 | `stage1_id`, `batch`, `shared_lr`, `budget_ok` | Reloaded S1 ID, common batch and rate from the plan, and boolean true |
+| `math_pool` for e352 | Exact five-field descriptor above, included in the canonical protocol ID |
 | `p1`, `grid_pp` | Original four P1 records, k 1 and 8 crossed with seeds 101 and 102. Each has `k`, `seed`, `lr`, `step=48`, `complete=true`, `collapse=false` and `gain_pp`. The five levels must agree with the two means and the plan. |
 
 Store integer fields as JSON integers. The runtime rejects booleans and values like `5.0` even when a schema validator treats an integral float as an integer. The protocol file contains no `protocol_id` field. Compute the external ID over the entire decoded object `p`, including any extra metadata such as `initial_p1` and the SYNTHETIC marker.
@@ -68,7 +121,7 @@ An explicit protocol `kind` must match the envelope. Both `--e0` and `--experime
 
 Each freeze passed eight separate simulated crash cases through conversion, reading and reporting. They cover k 2 and 4 with seeds 4 and 5 plus R and I2 with seeds 1 and 2. Each case preserves one failed cell and 23 missing cells. Matched inference remains unavailable. Formal relabeling failed for both freezes.
 
-The full CPU suite passed 82 tests, including deletion and mutation of each required field, rehashed inconsistencies, the first-attempt check and the paired comparison below. All six cases from `8bb9120:tests/test_balanced_exchange.py` also passed in an isolated extraction with `CASCADE_ANALYSIS_ROOT` pointing at this checkout. The full 24-cell fixture passed the schema. Compared with `68bf0b7`, the archived `v22`, `dual` and `kl` demo reports were byte-identical. Only `protocol_id` changed in the balanced demo report.
+At `944b655` the CPU suite passed 82 tests, including deletion and mutation of each required field, rehashed inconsistencies, the first-attempt check and the paired comparison below. All six cases from `8bb9120:tests/test_balanced_exchange.py` also passed in an isolated extraction with `CASCADE_ANALYSIS_ROOT` pointing at this checkout. The full 24-cell fixture passed the schema. Compared with `68bf0b7`, the archived `v22`, `dual` and `kl` demo reports were byte-identical. Only `protocol_id` changed in the balanced demo report.
 
 **Evidence boundary.** `python -m analysis.verify_e0` retains its separate archived pin below. These CPU checks use synthetic Stage-2 records. Real analysis still requires the merged S1, dual-domain bank and scores, four P1 records, original freeze and the 20 I1, two I2 and two R run archives.
 
@@ -88,17 +141,17 @@ Panel A pairs k 1 and 8 within seed at five shared first crossings. Panel B show
 
 ## E0 producer interface
 
-Use [input.schema.json](../analysis/input.schema.json) (JSON Schema 2020-12) for the UTF-8 document shape. `--emit-fixture balanced` produces a complete machine-readable example. The optional schema check uses a locally installed `jsonschema` package.
+Use [input.schema.json](../analysis/input.schema.json) (JSON Schema 2020-12) for the UTF-8 document shape. `--emit-fixture e352` produces a complete machine-readable example. The optional schema check uses a locally installed `jsonschema` package.
 
 ```powershell
-python -c "import json,jsonschema; from analysis.synthetic import fixture; s=json.load(open('analysis/input.schema.json')); jsonschema.Draft202012Validator.check_schema(s); jsonschema.validate(fixture('balanced'),s)"
+python -c "import json,jsonschema; from analysis.synthetic import fixture; s=json.load(open('analysis/input.schema.json')); jsonschema.Draft202012Validator.check_schema(s); jsonschema.validate(fixture('e352'),s)"
 ```
 
 The reader has its own checks, including those across records. It accepts partial failed runs to retain observations. Use integer JSON tokens for counts, steps, k, seed and binary scores. Extra metadata may accompany records. Include only stable fields on repeated records.
 
 | Location | Producer contract |
 | --- | --- |
-| Root | `schema` = `cascade-balanced-1` or archived `cascade-v2.2-1`, `plan`, `merge`, `kind`, immutable `s1_id` and `cache_id`, `s1` evaluation, `runs` array. Pin the reloaded reference and both domains of one S1 prefix cache including masks. |
+| Root | `schema` = `cascade-balanced-e352-1` or archived `cascade-balanced-1` or `cascade-v2.2-1`, `plan`, `merge`, `kind`, immutable `s1_id` and `cache_id`, `s1` evaluation, `runs` array. Pin the reloaded reference and both domains of one S1 prefix cache including masks. |
 | `s1` | One shared step-zero evaluation. Omit step or set it to 0. Use self `kl_sum` = 0 with the actual positive cached token count. |
 | Each run | Repeat both IDs. One run per `(stage,k,seed)`. Supply `model_id`, `learning_rate`, `batch`, `started_ns` and `wall_seconds`. I1 uses the declared grid and `beta` 0. I2 uses k 8, seeds 1 and 2 or just 1 when cut, `beta` 0.05, `bias_corrected` true. Report terminal `status` as `complete`, `crashed`, `nonfinite` or `incomplete`. Concatenate recovered segments in the same run. |
 | `updates[]` | Each optimizer `step` 1–144, boolean `finite` for training state, `responses` consumed, `reward_sum` of their raw binary math rewards before normalization. Include all responses, even inactive groups. |
@@ -117,7 +170,7 @@ Declare `plan` in the manifest before I1. Archive it with the P1 decision and ca
 | Archived `final_cut` | [4,0,3,4] | 1 | No four-arm verdict or trend |
 | Archived `cascade-v2.1-1` | [3,3,3,3] | 2 | Separate historical analysis with no plan block |
 
-Freeze one shared stage-2 learning rate from 1e-5, 5e-6 or 2e-5 and batch size 8 or 16, as specified for this analysis. A batch of 32 would require a contract change. Verify each run against the freeze, including I2. The converter checks the first recorded attempt time against `frozen_at_ns` in Unix nanoseconds. Only the study archive can establish when a decision was actually taken.
+Freeze one shared stage-2 learning rate from 1e-5, 5e-6 or 2e-5. The e352 batch size is 8. Archived plans retain their declared 8 or 16. Verify each run against the freeze, including I2. The converter checks the first recorded attempt time against `frozen_at_ns` in Unix nanoseconds. Only the study archive can establish when a decision was actually taken.
 
 Record `p1_step48_means_pp` over P1 seeds 101 and 102 for both endpoint arms after G1. Both must reach 3 pp. Round down the lower mean once to a tenth of a point and store five exact levels at 20%, 40%, 60%, 80% and 100% in `gain_levels_pp`. An input whose levels differ is invalid. P1 completion, collapse and timing decisions still need independent study records.
 
@@ -167,7 +220,7 @@ Use `python -m analysis --e0 manifest.json --output export.json` for joined data
 1. Package `run.json` and `metrics.jsonl` in each training directory. Use explicit I1, I2 or R stage, math and an adapter. Require trainer protocol 2.2 for the balanced design. Archived conversions accept 2.1 or a consistent set of 2.2 runs bound by ID to the matching archived protocol and plan. I1 and I2 use disjoint rollout batches. The converter recomputes the model ID from the recorded fingerprint, checks the training data digest and batch across arms, and joins each `cascade-train-v2.1` row to its run metadata. It checks reward count = 8 × batch, integral reward sum, mean reward, generation policy step, lag, reuse and bias correction. It preserves logged trainer `loss` and `dapo_loss` separately in `training_audit`. Only benchmark decisions enter IF loss. Training `kl_sum` never enters H2.
 2. Supply `cascade-eval-v2.1` `summary.json` and `traces.jsonl` under each evaluation directory, including S1. The reader joins unique MATH IDs and decimal IFEval keys across all checkpoints, checks strict prompt booleans against instruction decisions, and reconciles counts, fractional accuracy, dataset hashes and greedy settings. No predictions are generated from panel averages. Other known benchmarks are ignored.
 3. Supply `cascade-kl-v2.1` `summary.json` under each KL directory. Use one v3 bank with 256 prompts × 4 responses per domain. Each domain retains its own fixed active-token count. Supply both measured no-adapter S1 identity scores. Check both the per-response and per-active-token means against each nats sum. Evaluation and KL must agree on the model ID, adapter ID and checkpoint path ending in `checkpoint-{step}`. S1 requires explicit null adapter paths and IDs. I2 and R may omit forward KL altogether.
-4. For an export with schema `cascade-balanced-1` or `cascade-v2.2-1`, run `python -m analysis --synthetic-input export.json` for labeled test data or `--experiment-input` for a separately stored `EXPERIMENT` manifest. Explicitly failed runs can retain partial trajectories. Entirely absent arms appear in `missing_arms`. Missing required evidence for a submitted record produces `cascade-e0-partial-1`, a list of issues and **exit 1**. The analysis reader refuses that schema. Malformed data or contradictory joins produce **exit 2**. Never relabel partial data to bypass validation.
+4. Run `python -m analysis --synthetic-input export.json` for labeled test data or `--experiment-input` for a separately stored `EXPERIMENT` export. Use `--archive` for pre-e352 experimental data. Explicitly failed runs can retain partial trajectories. Entirely absent arms appear in `missing_arms`. Missing required evidence for a submitted record can produce `cascade-e0-partial-1`, a list of issues and **exit 1**. The analysis reader refuses that schema. Malformed data or contradictory joins produce **exit 2**. Never relabel partial data to bypass validation.
 
 **Execution and checkpoint evidence.** Include `execution.json` and `events.jsonl` in each training directory. The last event must equal the execution record. Stage, seed, k, model ID and training data hash must match the run. The final attempt must target 144 steps. An interrupted attempt can end at its opening `incomplete` event. Other outcomes need a matching start and end. The latest attempt supplies `status` and `adapter_root`. Legacy manifest hints are accepted only when consistent. For each evaluated step t, copy the relative path `checkpoint-t/checkpoint.json` under the local training directory. Its step, original absolute adapter path under the execution root, model ID and adapter ID must agree with both the evaluation and any KL summary. The reader checks the raw-response / scored-answer split when response text is present and checks the instruction count and aggregate strict accuracy when supplied.
 

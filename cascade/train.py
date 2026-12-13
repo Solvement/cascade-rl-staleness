@@ -114,6 +114,9 @@ class CascadeTrainer(GRPOTrainer):
         if remainder or (self.updates_per_rollout > 1 and self.num_iterations > 1):
             raise ValueError("Use disjoint optimizer batches or repeat one optimizer batch")
         self.run_spec = run_spec
+        if "math_pool" in run_spec:
+            from cascade.math_pool import order
+            self.ordered_prompts = order(run_spec["seed"])
         self.reference_probe = reference_probe
         self.reference_check = {}
         if reference_probe is not None:
@@ -245,6 +248,13 @@ class CascadeTrainer(GRPOTrainer):
         generated_at = self.state.global_step
         group_width = self.num_generations
         prompt_keys = [row["prompt_id"] for row in inputs]
+        if "math_pool" in self.run_spec:
+            from cascade.math_pool import prompts as expected_prompts
+            expected = [pid for offset in range(self.updates_per_rollout)
+                        for pid in expected_prompts(self.ordered_prompts, generated_at + offset,
+                                                    repeat=self.run_spec["repeat"]) for _ in range(8)]
+            if prompt_keys != expected:
+                raise ValueError("e352 prompt stream diverged before generation")
         for start in range(0, len(inputs), group_width):
             if prompt_keys[start : start + group_width] != [prompt_keys[start]] * group_width:
                 raise ValueError("All completions in a GRPO prompt group must stay together")
@@ -592,6 +602,7 @@ def parse_args(argv=None):
     parser.add_argument("--prompt-length", type=int, default=1024, help="Maximum prompt tokens, retaining the suffix")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--stage1-id", help="Content ID of the frozen reload")
+    parser.add_argument("--pool-revision", choices=["e352"])
     parser.add_argument("--protocol", type=Path, help="Frozen Stage-2 JSON")
     parser.add_argument("--protocol-id", help="Externally frozen canonical JSON SHA-256")
     parser.add_argument("--stage", choices=["G0", "S1", "P1", "I1", "I2", "R"])
@@ -680,8 +691,15 @@ def configure_vllm():
 def main(argv=None):
     args = parse_args(argv)
     model_hash = model_fingerprint(args.model)
-    if args.stage in STAGE2:
-        validate_stage2(args, model_hash)
+    protocol = validate_stage2(args, model_hash) if args.stage in STAGE2 else None
+    pool = None
+    if args.domain == "math":
+        from cascade.math_pool import check_run
+        if args.stage == "G0":
+            require_stage1(args.model, args.stage1_id, fingerprint=model_hash)
+        elif args.stage not in STAGE2:
+            raise ValueError("Require explicit math training stage")
+        pool = check_run(args, protocol)
     if int(os.environ.get("WORLD_SIZE", "1")) != 1 or torch.cuda.device_count() != 1:
         raise SystemExit("Expose one CUDA GPU and run one training process")
     if not torch.cuda.is_bf16_supported():
@@ -720,6 +738,10 @@ def main(argv=None):
     )
     if args.stage in STAGE2:
         run_spec.update(protocol_id=args.protocol_id, reference_model_id=args.stage1_id)
+    if pool is not None:
+        if data_hash != pool["pool_sha256"]:
+            raise ValueError("Training pool changed during initialization")
+        run_spec.update(math_pool=pool, reference_model_id=args.stage1_id)
     if resume is not None:
         last_step = int(resume.name.removeprefix("checkpoint-"))
         if last_step > args.steps:

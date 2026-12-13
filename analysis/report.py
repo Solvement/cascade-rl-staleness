@@ -5,7 +5,7 @@ from statistics import mean
 from .metrics import bootstrap, crossing, paired_t, transitions, seed_power
 from .prediction import KS, SEEDS, BALANCED_SEEDS, h2, compare_domains
 from .design import BALANCED_REPORT, core_keys, is_balanced
-from .records import STEPS, read, run_id
+from .records import STEPS, read_with_pool, run_id
 from .trend import trend
 
 
@@ -226,7 +226,7 @@ def sensitivity(doc, main, pairs, full):
 
 
 def analyze(doc):
-    runs = read(doc)
+    runs, pool_audit = read_with_pool(doc)
     plan = doc.get("plan")
     levels = plan["gain_levels_pp"] if plan else None
     main = [r for key, r in runs.items() if key[0] == "I1"]
@@ -337,4 +337,6 @@ def analyze(doc):
         )
         comparison["planned_ids"] = [run_id(*key) for key in core_keys(plan)]
         comparison["observed_matched_rows"] = len(predictive.get("rows", []))
+    if pool_audit is not None:
+        report.update(protocol="frozen_balanced_e352", pool_audit=pool_audit)
     return report

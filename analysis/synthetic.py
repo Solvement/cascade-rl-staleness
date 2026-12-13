@@ -5,6 +5,73 @@ from hashlib import sha256
 
 from .records import END, GRID, STEPS
 from .design import BALANCED, COUNTS, CURRENT, schedule
+from . import pool
+
+
+def pool_run(stage, k, seed, model_id, *, steps=None):
+    """SYNTHETIC prompt indices and group counts, with no question or answer text."""
+    limit = pool.STEPS[stage]
+    steps = limit if steps is None else steps
+    order = pool.permutation(seed)
+    rows = []
+    for i in range(steps):
+        generated = i - i % k
+        start = (i // k if stage == "R" else i) * 8
+        active = 6 if generated == 0 else 5
+        rows.append(
+            dict(
+                step=i + 1,
+                prompt_ids=list(order[start : start + 8]),
+                reuse=i % k + 1 if stage == "R" else 1,
+                generation_policy_step=generated,
+                prompt_groups=8,
+                active_groups=active,
+                frac_reward_zero_std=(8 - active) / 8,
+            )
+        )
+    return dict(
+        kind="SYNTHETIC",
+        stage=stage,
+        k=k,
+        seed=seed,
+        model_id=model_id,
+        data_sha256=pool.POOL["pool_sha256"],
+        status="complete" if steps == limit else "crashed",
+        order_sha256=pool.digest([i for row in rows for i in row["prompt_ids"]]),
+        observations=rows,
+    )
+
+
+def e352_fixture(cadence):
+    doc = fixture("balanced", cadence=cadence)
+    model = doc["s1_id"]
+    p = doc["stage2_protocol"]
+    p["math_pool"] = pool.POOL.copy()
+    doc.update(
+        schema=pool.EXPORT,
+        protocol_id=pool.digest(p),
+        pool_history=dict(
+            schema=pool.EXCHANGE,
+            kind="SYNTHETIC",
+            model_id=model,
+            math_pool=pool.POOL.copy(),
+            runs=[pool_run(*key, model) for key in [("G0", 8, 42), *pool.PILOT]],
+        ),
+    )
+    for run in doc["runs"]:
+        sample = pool_run(run["stage"], run["k"], run["seed"], model)
+        for row in sample["observations"]:
+            row.update(
+                {f: run[f] for f in ("k", "seed", "stage", "repeat", "model_id")}
+            )
+        run.update(
+            protocol_id=doc["protocol_id"],
+            math_pool=pool.POOL.copy(),
+            data_sha256=sample["data_sha256"],
+            order_sha256=sample["order_sha256"],
+            training_audit=dict(observations=sample["observations"], duplicates=0),
+        )
+    return doc
 
 
 def synthetic_plan(model_id, design="standard", i2=2, cadence="full"):
@@ -66,6 +133,8 @@ def synthetic_protocol(plan):
 
 
 def fixture(model="kl", *, design="standard", i2=2, cadence="full"):
+    if model == "e352":
+        return e352_fixture(cadence)
     balanced = model == "balanced"
     if balanced:
         design = "balanced"

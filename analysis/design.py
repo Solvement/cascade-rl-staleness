@@ -7,6 +7,7 @@ import math
 from time import time_ns
 
 from .inputs import require, sha
+from .pool import check_pool
 from .prediction import KS, SEEDS, BALANCED_SEEDS
 
 CORE = [("I1", k, s) for k in KS for s in SEEDS]
@@ -182,6 +183,9 @@ def validate_protocol(plan, p, digest, *, kind=None):
             and (kind is None or p["kind"] == kind),
             "protocol kind differs from export",
         )
+    if "math_pool" in p or "math_pool" in plan:
+        require(is_balanced(plan), "math_pool requires the balanced design")
+        check_pool(p.get("math_pool"), plan, p)
     cut = p.get("cut_level")
     require(
         type(cut) is int

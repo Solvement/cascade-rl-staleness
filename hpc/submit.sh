@@ -13,17 +13,15 @@ extra=()
 lr=1e-5
 case "$stage" in
   G0)
-    data=data/math_train.jsonl
     steps=16; seed=42
     [[ $k == 1 || $k == 8 ]] || exit 2
-    # A merged diagnostic policy can exercise the stage-2 startup checks.
-    extra+=(--model "${MODEL:-$(bash hpc/qwen.sh)}") ;;
+    extra+=(--model "${MODEL:?Set the merged S1 model}" --stage1-id "${PI1_ID:?Frozen reloaded S1 ID}") ;;
   S1)
     steps=96; seed=100; k=1; domain=if; data=data/if_train.jsonl
     source_model=$(bash hpc/qwen.sh)
     extra+=(--model "$source_model") ;;
   P1|I1|I2|R)
-    [[ ${BATCH:-8} =~ ^(8|16)$ ]] || exit 2
+    [[ ${BATCH:-8} == 8 ]] || exit 2
     lr=${SHARED_LR:-1e-5}
     [[ $lr =~ ^(1e-5|5e-6|2e-5)$ ]] || exit 2
     extra+=(--stage1-id "${PI1_ID:?Freeze the reloaded S1 ID}" --protocol "${PROTOCOL:?Frozen JSON}"
@@ -47,6 +45,10 @@ if content_id(p)!=sys.argv[2] or p.get("kind","EXPERIMENT")!="EXPERIMENT": sys.e
 esac
 batch=${BATCH:-8}
 [[ $batch =~ ^(8|16|32)$ ]] || exit 2
+if [[ $domain == math ]]; then
+    [[ $batch == 8 ]] || exit 2
+    extra+=(--pool-revision e352)
+fi
 name=${RUN_NAME:-v22-${stage}-k${k}-s${seed}-b${batch}}
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || exit 2
 out=runs/$name
@@ -60,7 +62,6 @@ if [[ $stage == S1 && -z ${WALLTIME:-} && $batch -ge 16 ]]; then
     if [[ $batch == 32 ]]; then walltime=09:00:00; fi
 fi
 restart=(--requeue --open-mode=append)
-if [[ $stage == G0 ]]; then restart=(--no-requeue); fi
 cmd=(sbatch "${restart[@]}" --parsable --job-name="$name" --time="$walltime"
      hpc/gpu.sbatch torchrun --standalone --nproc_per_node=1 -m cascade.train "${args[@]}" "${extra[@]}")
 printf '%q ' "${cmd[@]}"; echo
@@ -69,13 +70,17 @@ printf '%q ' "${cmd[@]}"; echo
 if [[ $stage == S1 ]]; then
     [[ -s $source_model/config.json && -s $source_model/model.safetensors.index.json ]] || exit 2
 fi
-if [[ $stage != S1 && $stage != G0 ]]; then
+if [[ $domain == math ]]; then
     [[ -s $MODEL/merge.json && ! -e $MODEL/adapter_config.json ]] || exit 2
-    python3 hpc/verify_filter.py data
+    python3 -m hpc.verify_filter data --revision e352 --batch "$batch" --steps "$steps"
     bash hpc/container.sh cpu python -c 'import sys
 from cascade.train import parse_args
 from cascade.protocol import validate_stage2
-validate_stage2(parse_args(sys.argv[1:]))' "${args[@]}" "${extra[@]}"
+from cascade.math_pool import check_run
+from cascade.provenance import require_stage1
+a=parse_args(sys.argv[1:])
+if a.stage=="G0": require_stage1(a.model,a.stage1_id)
+check_run(a,None if a.stage=="G0" else validate_stage2(a))' "${args[@]}" "${extra[@]}"
 fi
 mkdir -p logs runs
 [[ -z $(squeue --noheader --user="$USER" --name="$name" --format=%i) ]] || exit 2

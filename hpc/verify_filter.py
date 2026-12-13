@@ -20,4 +20,16 @@ def verify_filter(root):
 
 
 if __name__ == "__main__":
-    verify_filter(Path(sys.argv[1]))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--revision", choices=["e352"])
+    parser.add_argument("--batch", type=int)
+    parser.add_argument("--steps", type=int)
+    args = parser.parse_args()
+    if args.revision:
+        from cascade.math_pool import verify
+        print(json.dumps(verify(args.root / "math_filtered.jsonl", batch=args.batch,
+                                steps=args.steps, revision=args.revision), sort_keys=True))
+    else:
+        verify_filter(args.root)
