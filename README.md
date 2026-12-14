@@ -1,54 +1,78 @@
-# Does rollout staleness in cascaded GRPO cause forgetting?
+# Rollout refresh and skill retention in cascaded reinforcement learning
 
-NYU Deep Learning, Project 3. Qwen3-1.7B is trained with GRPO in two stages:
-instruction-following RL (IF-RL), then math RL. The question: when the math stage
-reuses each rollout batch for k > 1 updates (stale, off-policy rollouts), does the
-model lose more of its IF skill than with fresh rollouts (k = 1) at matched math gain?
-Does forward KL to the stage-1 model predict that loss?
+**Kevin Yang** · [Eight-page report](report/main.pdf) · [Study design and changes](docs/plan/PLAN.md) · [Code and data sources](code/PROVENANCE.md)
 
-> This is a snapshot of a private working repository, not its development history.
-> Local absolute paths in review notes are replaced with "research notes (not in repo)".
+At the same gain on a copy task, does generating for more updates at once hurt a GRU's previously learned suffix rule? In a follow-up, does PPO ratio clipping change that difference? Here **k** counts disjoint mini-batches served by a generation policy. Each sampled response is consumed once in the main comparison. A separate repetition control changes sample coverage.
 
-## Status
+| Report | What the evidence shows | Public verification |
+|---|---|---|
+| Table 1 and Figure 1 · 8B checkpoint baseline | SFT, RLHF, IF-RL and Math-RL passed 353, 336, 492 and 497 of 541 IFEval prompts greedily. The last transition gained eight and lost three. Paper avg@8 was unavailable locally. | Redraw from fixed aggregate counts. The first transition also changed all input templates. |
+| Table 2 and Figure 2 · Fixed-rate refresh sweep | Across 48 paired second-stage seeds, k=8 minus 1 retained **+0.635 pp [0.470, 0.797]** of A at matched B gain. Both lost over 28 pp at step 144. | Recompute the grid, paired intervals, controls and KL fits from 288 GRU trajectories. |
+| Figure 3 · GRU interventions | Across 24 new paired seeds the original setup's PPO-on minus PPO-off retention contrast was **+0.592 pp [0.329, 0.836]**. With PPO clipping off, +0.061 [−0.093, 0.215] failed the removal criterion. Parameter step differences reversed under higher conflict. | Recompute from 528 trajectories at 144 updates and 72 at 160. |
+| Table 3 · Qwen3-0.6B base repeat | A5000 to final A40, 316 → 310 strict passes, 18 losses and 12 gains. Net −6 exceeded the absolute limit of five by one. | Check the five paired count tables and stop decision. The public four-cell file derives from an earlier report. |
+| Table 4 · Timing probes and schedule selection | Three sets of eight-step probes on two GPU models. The final forecast selected two sparse pairs. | Recalculate means and forecasts from aggregate and step-level inputs. |
 
-- Plan frozen at v2.2 (`docs/plan/PLAN.md`).
-- CPU toy model done (`docs/toy/README.md`). In the toy, k = 8 retained slightly *more*
-  of the stage-1 skill than k = 1 (+0.63 pp, 95% CI +0.47 to +0.80).
-- Analysis pipeline validated on synthetic data only.
-- **GPU results for Qwen3-1.7B are pending.** The report draft has no empirical claims yet.
+The GRU intervals are pointwise paired 95% bootstrap intervals in percentage points (pp). Both main GRU contrasts use 144 updates per arm, 16 groups of eight responses, Adam at 0.003 and the same starting policy within setup. They answer different questions on separate grids. Equal total budgets allow the same B gain to occur at different steps. See [task generation, fair comparisons and retraining](code/toy-model/docs/toy/README.md).
 
-## Layout
+**No language-model schedule effect can be estimated.** The 1.7B replacement S1 trained without a verified merged evaluation. The earlier 0.6B A5000 S1 trained for 96 steps, merged and was retired unevaluated after the reference bank failed. On the final A40, only short timing probes and the base repeat ran. No formal S1, no +28 acquisition test and zero of two selected math pairs started. The repeat compares two runs with no independent hardware intervention. GRU results cannot resolve the language-model hypothesis.
 
-| Path | Contents |
-|---|---|
-| `docs/plan/` | Canonical plan (`PLAN.md`), changelog, decisions, run ledger; `history/` keeps superseded versions |
-| `docs/research/` | Literature and related-code survey |
-| `docs/reviews/` | External reviews of the plan and HPC runs |
-| `toy/`, `docs/toy/` | CPU toy model of cascaded GRPO, committed logs, figures, write-up |
-| `analysis/`, `docs/analysis.md` | Offline analysis (retention at matched gain, KL prediction), synthetic fixtures |
-| `cascade/`, `docs/{train,eval,data,b0}.md` | GRPO training, rewards, data filters, evaluation, KL measurement |
-| `hpc/`, `docs/g0/` | NYU Burst (Slurm) job scripts and run evidence |
-| `tests/` | Tests for `cascade/` and `hpc/` |
-| `report/` | NeurIPS-format report draft (`main.tex`, `main.pdf`) |
-| `scripts/publish_snapshot.sh` | Rebuilds this snapshot from the private repo |
+## Verify the files
 
-## Run the CPU toy
-
-Python 3.10+ with PyTorch, NumPy and Matplotlib. No GPU, downloads or model weights.
+Start in a clean repository root. Preserve LF and binary bytes. For a Git checkout on Windows, use `git -c core.autocrlf=false clone https://github.com/Solvement/cascade-rl-staleness.git`. From an existing revision, `git -c core.autocrlf=false archive --format=tar --output=../source.tar HEAD` exports tracked files without Git history. Extract in a new empty directory and run the following there. The manifest covers public files. See [release differences](code/PROVENANCE.md) for the training checker, historical identities and private operations omitted here.
 
 ```sh
-python -m unittest toy.test_toy -v
-python -m toy.analyze docs/toy/runs.jsonl.gz runs/from-log   # recompute report from committed logs
-python -m toy.train                                         # four pilot runs, a few seconds
-python -m toy.train --sweep runs/fresh.jsonl.gz             # full 288-run sweep (~4 min CPU)
+python -B results/verify_files.py
+python -B results/verify_checker.py
+python -B results/check_design.py
 ```
 
-## Run the tests
+These Python 3.11+ standard-library checks compare file hashes, reconstruct the 8B margins, call the frozen baseline rule and integrate the hypothetical two-pair power curve. The 80% point is 11.550 times the assumed population SD of paired differences. There is no empirical power estimate.
+
+## Recompute the GRU experiments and figures on CPU
+
+The tested analysis environment used Python 3.14.3, NumPy 2.3.4, Matplotlib 3.10.7, PyTorch 2.12.0+cu130 (CPU tensors only) and pytest 9.0.2. A matching CPU build of PyTorch can be used for analysis. Installation requires a package source. Once dependencies are present, the analyses below work offline. Shell examples use POSIX syntax. Start at repository root, use a new `runs/` output directory and leave saved results intact.
 
 ```sh
-python -m unittest discover -s analysis -t . -v   # analysis: NumPy + SciPy only
-python -m unittest toy.test_toy -v                # toy: PyTorch on CPU
-pip install -r requirements-core.txt && pytest tests   # cascade/ and hpc/ (full ML stack)
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install numpy==2.3.4 matplotlib==3.10.7 torch==2.12.0 pytest==9.0.2
+mkdir -p runs
+cd code/toy-model
+python -B -m toy.analyze docs/toy/runs.jsonl.gz ../../runs/main
+python -B -m toy.analyze_mechanism docs/toy/mechanism.jsonl.gz docs/toy/extension.jsonl.gz ../../runs/followup
+cd ../..
+python -B report/figs/make_b0_transitions.py results/b0/b0-greedy-transitions.json runs/b0-transitions.png
+python -B report/figs/make_gru.py runs/main/summary.json runs/followup/mechanism.json runs
 ```
 
-GPU training runs on NYU Burst; see `hpc/README.md`.
+The first analysis recomputes `summary.json`, `crossings.json.gz` and the original retention and KL figures. The second produces `mechanism.json`, `lags.csv`, diagnostics and the original mechanism figure. Compare with [saved outputs](code/toy-model/docs/toy/). The print figures in `runs/` correspond to [report/figs](report/figs/). Different renderers or line endings can change bytes. To train a new GRU from scratch, use the separate [GRU commands](code/toy-model/docs/toy/README.md) from `code/toy-model/`. No external datasets or checkpoints are required for that experiment.
+
+## Replay the timing and stop decision
+
+Start at repository root. These commands use only Python 3.11+ and the standard library. The last command intentionally returns **1** with `passed=false`. Valid passing counts return 0. Invalid input returns 2. Run it separately if your shell stops on nonzero status.
+
+```sh
+cd results/pilot-0.6B
+python -B recompute_timing.py --summary timing.json
+python -B recompute_a5000.py --summary timing-a5000.json
+python -B recompute_final_a40.py --summary timing-final-a40.json
+python -B -m unittest discover -s . -p test_final_a40.py -v
+python -B recompute_final_a40.py --cross-gpu cross-gpu-base.json
+```
+
+All 13 final replay tests use the public distribution. In Table 3, panel limits in order are 5, 5, 3, 13, 3. Each limits absolute net change to max(2, ceil(5n/541)). The other four panels also require 541 × absolute signed sum ≤ 5 × 2,419, allowing 22. Their total changed from 460 to 458. The invalid MMLU-Redux extractor matched 0/300 responses on each run and stays in the calculation.
+
+[First A40](results/pilot-0.6B/README.md) and [A5000](results/pilot-0.6B/A5000.md) used a USD 17 selection line. The [final A40](results/pilot-0.6B/FINAL-A40.md) GPU quote was USD 0.59/h, or 0.623/h quoted with disk. Conservative projections use GPU price + 240 × 0.10 / 672 USD/h, giving 0.625714 on A40 and 0.305714 on A5000. Final full-three, full-two and sparse-two forecasts were USD 33.63, 24.31 and 15.87 against USD 17.50 selection and 19.50 cumulative cap. The observed balance change at **2026-12-14 16:43 UTC** was approximately USD 2.0334. Storage was still accruing and settlement was pending.
+
+## Additional tests, model environment and PDF
+
+From the root, run the portable subset below. This excludes tests that exercise model steps, asset-dependent replay, probing and device checks. The optional private-input check skips on a clean tree. Synthetic tests validate software behavior only.
+
+```sh
+cd code
+python -B -m pytest -q -p no:cacheprovider pilot06_fresh pilot06_ops pilot06_recovery pilot06_tier pilot06_analysis pilot06_companion pilot06/test_pilot.py -k "not cpu_steps_and_merge and not bank_and_self_kl and not independent_ifeval_replay_cpu and not probe and not device_allowlist"
+```
+
+The [language-model instructions](code/pilot06/README.md) cover the separate Linux GPU stack, training splits, math filter, benchmark assets, checker sources, pinned models, pilot commands and 8B evaluation. The public snapshot excludes original language-model weights, filtered draw ledger, raw answers, detailed receipts and billing records. Exact historical replay, independent scoring of those answers and proof of resource shutdown are unavailable.
+
+To build the PDF from `report/` use `tectonic main.tex` (tested with Tectonic 0.17.0 and cached resources via `--only-cached`). Build in a disposable copy to keep the distributed PDF and checksums intact. The eight pages include all figures, tables and references. The archived build used `SOURCE_DATE_EPOCH=1797274800 tectonic --only-cached main.tex`. This sets a reproducible timestamp for the PDF metadata. A different TeX bundle can change pagination or file bytes. Kevin Yang is the sole author. Claude, GPT/Codex and Gemini assisted with coding, writing and verification across the project. GPT/Codex prepared the final integration. External contributions and terms are in [provenance](code/PROVENANCE.md).

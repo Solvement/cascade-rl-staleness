@@ -1,219 +1,233 @@
-% Project 3 report, draft rev 2 (2026-12-12, after Codex cross-review). Build: tectonic main.tex  (or latexmk -pdf main.tex)
-% Course limit: 8 pages INCLUDING figures, tables and references (project3.pdf).
-% Style: NeurIPS 2025 style file (the 2026 style zip is not published at media.neurips.cc).
-\documentclass{article}
-\PassOptionsToPackage{numbers,compress}{natbib}
-\usepackage[preprint]{neurips_2025}
-\usepackage[utf8]{inputenc}
+% Build in report/ with Tectonic 0.17.0. All results and references are in the main document.
+\documentclass[10pt,letterpaper]{article}
+\usepackage[letterpaper,left=1.05in,right=1.05in,top=0.88in,bottom=0.93in,headheight=14pt,headsep=14pt]{geometry}
+\renewcommand{\rmdefault}{ptm}
 \usepackage[T1]{fontenc}
-\usepackage{hyperref}
-\usepackage{url}
-\usepackage{booktabs}
-\usepackage{amsmath,amssymb,amsfonts}
-\usepackage{nicefrac}
-\usepackage{microtype}
-\usepackage{xcolor}
-\usepackage{graphicx}
-\usepackage{multicol}
-
-% Every sentence that depends on unrun experiments or an unverified fact carries \todo{}.
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
-\newcommand{\placeholder}[2]{\fbox{\parbox[c][#1][c]{0.95\linewidth}{\centering\small\textcolor{gray}{#2}}}}
-% \todopar{n}{text}: a TODO paragraph; n is the expected size in lines once filled (not reserved).
-\newcommand{\todopar}[2]{\todo{#2}\par}
-\raggedbottom\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}\setlength{\intextsep}{8pt plus 2pt minus 2pt}\setlength{\floatsep}{6pt plus 2pt minus 2pt}
-\newcommand{\pione}{\pi_{1}}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{booktabs,amsmath,amssymb,graphicx,multicol,xcolor,hyperref}
+\definecolor{ink}{HTML}{16334C}
+\definecolor{accent}{HTML}{09675F}
+\hypersetup{pdftitle={Rollout refresh and skill retention in cascaded reinforcement learning},pdfauthor={Kevin Yang},pdfsubject={Controlled GRU experiments and a Qwen3 pilot},colorlinks=true,linkcolor=accent,citecolor=accent,urlcolor=accent}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\intextsep}{7pt}
+\setlength{\textfloatsep}{8pt}
+\setlength{\emergencystretch}{1.5em}
+\renewcommand{\arraystretch}{1.14}
+\raggedbottom
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-9pt}{3pt}{\rmfamily\bfseries\Large\color{ink}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{-8pt}{2pt}{\rmfamily\bfseries\large\color{accent}}}
+\def\@oddhead{{\footnotesize\rmfamily\color{accent} CASCADED REINFORCEMENT LEARNING\hfil Kevin Yang\quad / \quad\thepage}}
+\def\@oddfoot{}
+\long\def\@makecaption#1#2{\vskip4pt{\small\textbf{\color{ink}#1.}\enspace#2\par}\vskip3pt}
+\makeatother
+\newcommand{\lead}[1]{\textbf{\color{ink}#1.}\enspace}
 \newcommand{\KL}{\mathrm{KL}}
-
-\title{Does Rollout Staleness Cost Retention?\\Refresh Interval and Forgetting in a Two-Stage RL Cascade}
-
-\author{%
-  Kevin Yang (one-person team) \\
-  New York University \\
-  Code: \url{https://github.com/Solvement/cascade-rl-staleness}
-}
-
 \begin{document}
-\maketitle
+\thispagestyle{empty}
+{\rmfamily\bfseries\color{accent} DEEP LEARNING \quad / \quad PROJECT 3 \hfill FALL 2026\par}
+{\color{ink}\rule{\linewidth}{1.2pt}\par}
+{\rmfamily\bfseries\color{ink}\fontsize{22}{26}\selectfont
+Rollout refresh and skill retention in\\cascaded reinforcement learning\par}
+\vspace{4pt}
+{\large\textbf{Kevin Yang}}\hfill\url{https://github.com/Solvement/cascade-rl-staleness}\par
+\vspace{5pt}
+\lead{Abstract}How often should a policy generate fresh data when reinforcement learning (RL) moves from one task to another? I expected slower refresh to hurt retention. In a two-task recurrent network, generating for eight disjoint updates at a time instead of one preserved an extra \textbf{0.635 percentage points} of first-task reward at matched second-task gain (paired 95\% interval 0.470 to 0.797). Proximal policy optimization (PPO) clipping amplified this advantage. Its removal left an inconclusive difference. At 32 updates per refresh, retention fell relative to eight in a separate sweep. On released 8B checkpoints, a net gain of five instruction-following passes after math training hid three losses. On Qwen3-0.6B the baseline repeat changed from 316 to 310 passes, exceeding the five-prompt tolerance by one. The final run stopped after timing and baseline checks, before formal instruction training. An earlier adapter was merged but never evaluated. \textbf{Neither planned pair started.} The language-model effect remains unknown.
 
-\begin{abstract}
-Cascaded reinforcement learning (RL) trains one language model through domain-wise RL stages. Nemotron-Cascade does this with one optimizer update per generation batch. Off-policy and asynchronous RL systems let several updates consume one generation batch, and the studies we reviewed measure the effect only on the domain being trained. We ask whether a longer refresh interval changes retention of the skill built by the previous stage. In a two-stage cascade on Qwen3-1.7B (instruction-following RL, then math RL), we vary the refresh interval $k\in\{1,2,4,8\}$ with disjoint mini-batches, matching prompt order, response counts and update budgets within seed, and compare IFEval retention at fixed levels of MATH-500 gain. We also ask whether forward KL from the stage-1 policy predicts the loss across $k$. In a CPU toy cascade, staleness slightly \emph{improved} retention (+0.63 pp at $k{=}8$, 95\% CI +0.47 to +0.80, 48 paired seeds) KL predicted only 36\% of run-level variation, and the advantage disappeared without PPO clipping. \todo{H1: $\bar D$ = retention($k{=}8$) $-$ retention($k{=}1$) over 5 pairs with 95\% CI and verdict (direction / bounded within $\pm$3 pp / unresolved).} \todo{H2: in-sample $R^2$ and out-of-fold RMSE improvement from $\log_2 k$.} \todo{One-sentence conclusion.}
-\end{abstract}
+\section{Why a gain can hide forgetting}
+A model can improve its total score while failing prompts it once answered correctly. In a staged system, a developer may care both about the new successes and about preserving earlier behavior. Nemotron-Cascade~\cite{wang2025cascade} trains one policy through feedback, instruction following (IF), math and programming stages. Different response lengths and verification costs motivate that separation. Its single update per generation batch makes a useful baseline. Splitting a larger batch across several updates can reduce synchronization, but the last update then uses data sampled by an older policy.
 
-\section{Introduction}
+\lead{Question}With equal total update and sampling budgets, how does the number $k$ of disjoint mini-batches served by one generation policy change the loss of an earlier skill? In a gated recurrent unit (GRU) model, does $k=8$ reduce expected suffix reward relative to $k=1$ at the same gain on a copy task? A follow-up asks whether switching PPO ratio clipping changes that contrast. I also test how well policy divergence predicts loss. The separate language-model design compares $k=4$ with $1$ after math RL. The GRU arms each budget 144 updates and 18,432 fresh responses. They can reach the same B gain at different steps. Matching progress helps distinguish retention from slower learning.
 
-Post-training pipelines now apply RL in stages. Nemotron-Cascade~\cite{wang2025cascade} trains one policy with GRPO~\cite{shao2024deepseekmath} through RLHF, instruction-following (IF) RL, math RL, code RL and software-engineering RL, with one gradient update per generation batch and no KL term. Its authors report that later RLVR stages ``rarely degrade'' earlier benchmarks; with one update per batch, PPO clipping~\cite{schulman2017ppo} does not bind.
+\subsection{Related work and prediction}
+Asynchronous RLHF~\cite{noukhovitch2024asyncrlhf} varies mini-batches per generation round in summarization. ScaleRL~\cite{khatri2025scalerl} compares off-policy PPO at $k=1,8$, while AceReason-Nemotron~\cite{chen2025acereason} reports entropy collapse with multiple updates after generation in early trials. Lag can change the weight given to successful responses. I conjectured that this would also worsen interference on a previously learned task. Stability and prior-task retention are distinct outcomes.
 
-RL infrastructure often uses longer refresh intervals. Asynchronous systems overlap generation and training~\cite{noukhovitch2024asyncrlhf,fu2025areal,piche2025pipelinerl}, so the trainer learns from samples drawn by an older policy; batch-refresh methods reuse one generation batch for several updates~\cite{khatri2025scalerl,tian2026mugrpo}. We found no controlled sweep of refresh intervals measuring retention of an earlier RL skill at matched new-task gain.
+Retaining by Doing~\cite{chen2025retaining} studies how on-policy data affect forgetting with a KL penalty. RL's Razor~\cite{shenfeld2025razor} instead motivates measuring forward Kullback--Leibler divergence (KL) on new-task inputs as a predictor. The checkpoint trajectory alone cannot distinguish an effect of refresh from policy movement, task difficulty or the amount learned. I therefore separate the checkpoint baseline, controlled GRU experiments and a feasibility test of the language-model comparison.
 
-RL's Razor~\cite{shenfeld2025razor} links forgetting to the forward KL from the starting policy on the new task and argues that on-policy RL is biased toward KL-minimal solutions; it pooled GRPO with one or two iterations per batch and did not isolate off-policyness. Stale updates could move the policy further from the stage-1 policy for the same gain, or less far because clipping bounds each update.
+\lead{Why clipping could matter}At a positive lag the trainer may already assign a sampled token higher probability than it had during generation. A clipped objective can then limit the incentive to increase that probability after success. If this changes how the model allocates probability to tokens used on task A, the retention contrast could depend on clipping. A paired intervention tests that dependence directly.
 
-\textbf{Question.} In a two-stage cascade (stage~1: IF, stage~2: math), does the refresh interval $k$ change retention of the stage-1 skill at matched stage-2 gain? Does forward KL from the stage-1 policy predict the loss across $k$?
+\clearpage
+\section{What changed across released checkpoints?}
+\lead{Baseline}I evaluated four released Nemotron-Cascade-8B checkpoints on IFEval~\cite{zhou2023ifeval}. A strict prompt pass requires every instruction to pass. I paired the 541 prompt keys across stages, with 834 instruction checks per stage and one greedy, non-thinking response per prompt. This gives 2,164 responses. No checkpoint was retrained.
 
-\textbf{Contributions.} (1) A single-GPU refresh-interval protocol for cascaded RL with disjoint mini-batches and matched prompt order, response counts and update budgets within seed. (2) A matched-gain analysis on a grid frozen before the main runs, with a paired two-sided estimate and an explicit failure rule (H1), and a leave-one-$k$-out test of KL as a predictor (H2). (3) A reproduction of the Cascade IFEval trajectory on the released 8B checkpoints as the baseline. (4) A CPU toy cascade in which staleness reversed the hypothesized direction only when PPO clipping was on. (5) \todo{Main finding, stated with its CI; whether KL predicts the $k$ effect; whether a stage-1 KL penalty (I2) changes retention.}
-
-\section{Related work}
-
-\textbf{Cascaded and multi-domain RL.} Nemotron-Cascade~\cite{wang2025cascade} motivates sequential domain-wise RL by differences in response length and verification latency; AceReason-Nemotron~\cite{chen2025acereason} reports entropy collapse with several updates per batch and keeps one. Cascade~2~\cite{yang2026cascade2} adds on-policy distillation to recover regressions; mixed and sequential multi-domain RL show interference for some domain pairs~\cite{wang2026mixmerge,yang2026localconflict}. None varies the refresh interval.
-
-\textbf{Staleness and off-policy RL for LLMs.} IMPALA~\cite{espeholt2018impala} corrected policy lag with V-trace. Asynchronous RLHF~\cite{noukhovitch2024asyncrlhf} asks how much off-policyness training tolerates. AReaL~\cite{fu2025areal} lost AIME24 accuracy at maximum staleness 8 without its decoupled objective (42.0 to 35.7) but not with it (41.0). PipelineRL~\cite{piche2025pipelinerl} updates weights in flight. ScaleRL~\cite{khatri2025scalerl} ran PPO-off-policy-$k$ at $k\in\{1,8\}$ only; its fitted math asymptotes were similar for PPO-1, PPO-8 and PipelineRL-8. Mu-GRPO~\cite{tian2026mugrpo} refreshes the behavior policy in a few large stages within one task and reports a 1.53$\times$ mean speedup at comparable accuracy; it does not measure retention of another skill. M2PO~\cite{zheng2025m2po}, PACE~\cite{li2026pace} and~\cite{song2026collapse} study stability under staleness.
-
-\textbf{Forgetting in RL fine-tuning.} EWC~\cite{kirkpatrick2017ewc} protects old tasks with parameter penalties. RL's Razor~\cite{shenfeld2025razor} predicts forgetting from forward KL to the base policy on the new task. Retaining by Doing~\cite{chen2025retaining} attributes RL's lower forgetting to on-policy data, without a staleness sweep. RL Forgets!~\cite{luo2026rlforgets} finds that continual RL on vision-language models still forgets. CFA~\cite{kumar2026cfa} shows that suite averages can hide large worst-benchmark drops. We test the forward-KL predictor with off-policy updates and a skill built by a previous RL stage.
-
-\section{Method}
-\label{sec:method}
-
-\textbf{Two-stage cascade.} Stage~1 (S1) trains the original \texttt{Qwen/Qwen3-1.7B} snapshot~\cite{yang2025qwen3} with IF RL at $k{=}1$ through a LoRA adapter~\cite{hu2021lora}. We merge the adapter in BF16, save it, reload it, and define $\pione$ as the \emph{reloaded} model by its content ID. $\pione$ is used for the S1 gate, step-zero scores, every S2 start, the reference and both KL banks; every run asserts the ID, and we record pre-merge-to-reload drift (a v1 diagnostic showed up to 0.373 nats of per-token log-probability drift with zero reload error). Stage~2 (S2) trains a fresh LoRA adapter on $\pione$ with math RL. All inference is conditional on this one $\pione$. The first production S1 (job 76343) wrote update 96 and then aborted (SIGABRT) while freeing CUDA memory at process exit; it is recorded as FAILED and is never merged, scored or used. A replacement order fixed before any score defines $\pione$ as coming from the \emph{first} S1 that trains from the original base with the same configuration, from scratch, for all 96 updates, and whose process, Slurm job and batch step all exit normally; a valid S1 is never rerun for a better score.
-
-\textbf{Refresh interval $k$.} Let $b$ be the prompts per update and $G{=}8$ the responses per prompt. At each refresh, the current policy generates $kb$ prompt groups. We split them into $k$ disjoint mini-batches of $b$ intact groups and apply one update per mini-batch, so data used by the $j$-th update after a refresh has lag $j\in\{0,\dots,k-1\}$ (mean $(k{-}1)/2$). Each response is used once.
-
-\textbf{Objective.} For every returned response token in one update, let $c,o,u,f$ be the log-probabilities of the sampled token under the current trainer, the frozen trainer at rollout time, the vLLM sampler~\cite{kwon2023vllm}, and $\pione$, at the same sampled prefix. With $\rho=e^{c-o}$, $w=\min(3,e^{o-u})$ and $d=f-c$,
-\begin{equation}
-\mathcal{L}=\frac{1}{T_{\text{update}}}\sum_{\text{active tokens}}\Big[-w\min\!\big(\rho A,\ \mathrm{clip}(\rho,0.8,1.2)\,A\big)+\beta\,\rho\,\big(e^{d}-1-d\big)\Big],
-\label{eq:loss}
-\end{equation}
-where $A=(R-\bar R_g)/(\sigma_g+10^{-4})$ is the group-normalized binary reward of the response (sample SD within its group of 8). $T_{\text{update}}$ counts all returned tokens of the $bG$ responses in the update, including length-capped responses and zero-advantage tokens, and excludes prompts and padding. Each micro-batch contributes its sum divided by this whole-update count. We call this \emph{custom DAPO-style token normalization~\cite{yu2025dapo} with symmetric PPO clipping}. The KL summand is omitted at $\beta{=}0$. In I2 ($\beta{=}0.05$), gradients flow through the unclipped $\rho$ and only the policy term receives $w$; the term is a tokenwise reverse-KL surrogate~\cite{schulman2020klapprox} on stale vLLM samples, not an unbiased KL on current-policy trajectories. At $k{=}1$, $\rho$ is nominally one before the update; this matches Cascade's update frequency only.
-
-\textbf{Implementation.} We pin TRL 0.18.1~\cite{trl}. The refresh interval uses TRL's buffer arguments: micro-batch $m$, \texttt{gradient\_accumulation\_steps} $a{=}bG/m$, \texttt{steps\_per\_generation} $ka$ and \texttt{num\_iterations} 1; the repetition control R uses $a$ and 8, repeating one mini-batch. A subclass overrides the loss (Eq.~\ref{eq:loss}; stock 0.18.1 has no \texttt{dapo} loss), the group-preserving sampler and buffer, and the rollout: a colocated vLLM~V0 engine with sleep mode that returns sampler log-probabilities. The per-token cap $C{=}3$ is a project choice, not a TRL default.
-
-\textbf{What is matched.} S2 uses $b{=}8$, so a 144-update run consumes 1{,}152 prompts, drawn without replacement from a pool of 1{,}922 eligible MATH prompts (\S\ref{sec:setup}). Within a seed, all four arms get the identical ordered prompt stream, response counts and update budgets ($N$ updates of $bG$ responses at the same learning rate, $N/k$ refreshes). Across seeds the streams overlap: about $1{,}152^2/1{,}922\approx690$ prompts (60\%) per pair of seeds in expectation, so seeds are not independent prompt samples. Generated tokens, compute, elapsed time and effective gradients can differ, and R is excluded from fresh-sample matching. On one GPU generation and training do not overlap, so $k$ models batch-refresh lag, not streaming asynchrony.
-
-\textbf{Reference check.} A probe scores 8 fixed teacher-forced continuations and requires the adapter-disabled policy to match the standalone $\pione$ within $\max(10^{-3},3\times$ repeat floor$)$ at initialization and after the first non-zero update; frozen parameters are checked for version and trainability. These sampled checks do not establish pre-merge equivalence.
-
-\textbf{Continuous runs.} A formal run counts only if it completes continuously from its specified start: no resume from checkpoints, no splicing and no make-up steps across attempts; checkpoints serve verification and evaluation only. The technical-failure classes were fixed before S2 launch: scheduler or infrastructure failures, and runtime or engineering errors with evidence. Either leads to a full rerun from the start in a new directory after the cause is found; an abnormal exit never becomes valid. Low scores, zero-variance groups, divergence and collapse are results, never grounds for a rerun. We take the first valid result in the pre-registered order and disclose, per stage, $k$ and seed, the submissions, pre-start requeues, technical failures with causes, reruns and final inclusion.
-
-\textbf{Forward KL.} For each domain we cache $M{=}4$ responses from $\pione$ at temperature 1 on 256 held-out prompts. For a checkpoint $\pi$ we teacher-force the cached tokens and compute the exact full-vocabulary forward KL in float32 at each returned position (including EOS), averaged over active tokens:
-\begin{equation}
-\widehat{\KL}(\pione\Vert\pi)=\frac{\sum_{n}\sum_{t\le|y_n|}\sum_{v\in\mathcal{V}}\pione(v\mid h_{n,t})\log\frac{\pione(v\mid h_{n,t})}{\pi(v\mid h_{n,t})}}{\sum_n|y_n|},\qquad y_n\sim\pione(\cdot\mid x_n).
-\label{eq:kl}
-\end{equation}
-The sum over $v$ is exact; the estimate still averages over sampled prefixes. Math-prompt KL (the RL's Razor analogue) is the primary predictor and IF-prompt KL (the prior-task analogue of~\cite{luo2026rlforgets}) is secondary; both are scored every 16 updates.
-
-\textbf{Matched gain on a fixed grid.} Gain $g(t)$ is MATH-500 accuracy at update $t$ minus $\pione$'s; retention $r(t)$ is IFEval strict prompt accuracy and loss $\ell(t)$ is $\pione$'s minus $r(t)$, in percentage points (pp). The grid is frozen after the pilot and before I1: five levels at 20\%, 40\%, \dots, 100\% of $G_{P1}$, the smallest mean math gain at update 48 across the pilot arms, rounded down to 0.1~pp \todo{frozen $G_{P1}$}. For each level $g_q$ we take the first chronological upward crossing between consecutive evaluations $t_-,t_+$ (step 0 included), set $\lambda=(g_q-g(t_-))/(g(t_+)-g(t_-))$, and interpolate $\hat\ell_q=(1-\lambda)\ell(t_-)+\lambda\ell(t_+)$; KL and each panel benchmark use the same $\lambda$. We never extrapolate. A run's matched loss is $\bar L=\frac15\sum_q\hat\ell_q$. Every designated I1 run must complete without collapse and reach all levels. Otherwise the matched analysis is unavailable; we tabulate failures, gains and times by arm and report the step-144 comparison with denominators. The minimum-of-maxima grid of the earlier protocol is a labeled sensitivity analysis.
-
-\textbf{H1: paired endpoint contrast.} For seed $s$, $D_s=\bar R_{k=8,s}-\bar R_{k=1,s}=\bar L_{k=1,s}-\bar L_{k=8,s}$; positive favors $k{=}8$. We use $n{=}5$ pairs, frozen before I1, and report each $D_s$, the mean, SD and two-sided paired $t$ interval with $n{-}1$ df, conditional on one $\pione$ and fixed benchmarks. Direction is claimed if the 95\% CI excludes 0. A bounded effect is claimed only if the 95\% CI lies strictly inside $(-3,3)$~pp; a magnitude beyond 3~pp needs the whole CI beyond 3. Failing to reject zero establishes no bound. We fixed the 3~pp margin before data as roughly the size of Cascade~8B's IFEval change during Math-RL (+1.7~pp) and its other stage-to-stage IFEval changes~\cite{wang2025cascade}. For a 2~pp effect, five pairs give 90.9\% power at $\sigma_D{=}1$ and 61.4\% at $\sigma_D{=}1.5$ (noncentral $t$, $\alpha{=}0.05$); 80\% power needs $\sigma_D\le1.19$. A prompt bootstrap (541 IFEval IDs resampled jointly across seeds, arms and times; 10{,}000 replicates) captures prompt sampling only.
-
-An exploratory trend uses each seed's OLS slope on $\log_2 k$, $(-3R_1-R_2+R_4+3R_8)/10$~pp per doubling, with a df${=}4$ $t$ interval over seeds 1--5.
-
-\textbf{H2: does KL predict the loss?} On the balanced core (4 arms $\times$ seeds 1--5, $n{=}20$ rows; $y=\bar L$, $x=\bar K$), we compare a training-fold mean, intercept OLS on $x$, and on $x+\log_2 k$ by leave-one-$k$-out folds, pooling squared errors before the root, and report improvement $100(1-\text{RMSE}_{\text{aug}}/\text{RMSE}_{\text{KL}})$. Descriptive criteria: KL-only in-sample $R^2\ge0.60$, KL beats the mean out of fold, and $\log_2 k$ improves RMSE by at most 10\%. Without KL overlap across arms we do not claim one curve at fixed KL. Math- vs.\ IF-prompt KL are compared on identical rows and folds. This is a predictive check; it cannot show absence of a $k$ effect or mediation.
-
-\section{Experimental setup}
-\label{sec:setup}
-
-\textbf{Protocol.} The report follows PLAN v2.3 (2026-12-12/13, repository \texttt{docs/plan/PLAN.md}); deviations from earlier pre-registered text are disclosed below. S1: $k{=}1$, 96 updates, 8 prompts per update, seed 100; $\pione$ must gain $\ge5$ strict IFEval pp over the base before S2. Pilot P1: $k\in\{1,8\}$, seeds 101--102, 48 updates, excluded from I1; the $k{=}8$ arm is the stability gate. I1: $k\in\{1,2,4,8\}\times$ seeds 1--5 (20 runs), 144 updates. I2 ($k{=}8$, $\beta{=}0.05$) and R (8 reuses): seeds 1--2 each. LR $10^{-5}$ for both stages, 10-step linear warm-up then constant, identical across $k$. $b_{S2}{=}8$ is frozen. This deviates from the pre-registered rule (the largest $b\in\{8,16,32\}$ that fits on one A100 40GB): $b{=}16$ would need 2{,}304 prompts per run, more than the pool, and would miss the wall-clock target. Micro-batch $m$: \todo{actual $m$}.
-
-\textbf{Data and rewards.} S1: 14{,}514 single-turn RLVR-IFeval prompts~\cite{lambert2024tulu3}, rewarded by a constraint checker adapted from Open Instruct's IFEvalG. S2: 6{,}947 MATH training candidates~\cite{hendrycks2021math}, rewarded by Math-Verify~\cite{mathverify} on the final box, filtered to prompts that the original Qwen3-1.7B solves 1--3 times in 4 samples at temperature 1. Of the 6{,}947 prompts, 1{,}214/552/566/804/3{,}811 were solved 0/1/2/3/4 times, leaving 1{,}922 eligible (27.7\%). \textbf{The pre-registered gate of $\ge$3{,}000 eligible prompts failed}; we proceeded with the 1{,}922 prompts rather than re-filtering or adding unfiltered prompts. Training keeps the last 1{,}024 prompt tokens \todo{truncation counts}. Near-duplicates of IFEval~\cite{zhou2023ifeval} (541), IFBench~\cite{pyatkin2025ifbench} (300) and MATH-500~\cite{lightman2023verify} (500) were removed (77 math, 0 IF). Each domain reserves 256 KL and 200 validation prompts, unscreened by reward. Each verifier passed 50 hand-written positive and 9 negative fixtures; fixtures do not validate rollout accuracy. Sampling: temperature 1, top-$p$ 1, no top-$k$, up to 2{,}048 new tokens.
-
-\textbf{Evaluation.} Greedy non-thinking decoding, 2{,}048 new tokens. At update 0 and every 16 updates: MATH-500, IFEval strict prompt accuracy (official checker) and both KLs. At the grid's bracketing checkpoints and step 144: a panel adding IFBench, GSM8K~\cite{cobbe2021gsm8k} and 300 MMLU-Redux items~\cite{gema2024mmluredux}, reported as the all-five mean and as the worst drop over the four non-target benchmarks~\cite{kumar2026cfa}. We log generation and end-to-end throughput, A100-hours, entropy, length, token-weighted active clip and IS-cap fractions by lag, the $k{=}1$ sampler-trainer gap, and zero-variance group fractions. Collapse uses raw per-update reward: starting from the first full 8-update mean, a run collapses after 20 consecutive means strictly below half the previous positive peak (the count restarts on recovery). Failures, collapse and insufficient gain are reported separately.
-
-\textbf{Baseline (B0).} An approximate replication of Cascade's unified 8B IFEval trajectory~\cite{wang2025cascade} (Tables 2, 4, 5 and 6): SFT, RLHF, IF-RL and Math-RL checkpoints in non-thinking mode, strict prompt accuracy as the mean of 8 samples per prompt at temperature 0.6, top-$p$ 0.95, responses up to 32{,}768 tokens minus input (Appendix~B), seeds 1101--1108; greedy is a diagnostic. Planned budget: \todo{update the 89--112 A100-h estimate for endpoint seeds, dual-domain KL and panel brackets; report actual A100-hours}.
-
-\section{Results}
-\label{sec:results}
-
-\subsection{Baseline: the Cascade IFEval trajectory}
-\begin{table}[!htb]
-\centering\small
-\caption{B0. IFEval strict prompt accuracy (\%) of released Nemotron-Cascade-8B stage checkpoints, non-thinking mode.}
+\begin{table}[!ht]
+\caption{\textbf{8B checkpoint baseline.} Strict IFEval prompt accuracy. The last column subtracts the displayed paper value from the unrounded local percentage. One percentage point is abbreviated pp.}
 \label{tab:b0}
-\begin{tabular}{lcccc}
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
- & SFT & RLHF & IF-RL & Math-RL \\
+Stage & Paper avg@8~\cite{wang2025cascade} & Greedy passes & Greedy & Cap hits & Gap (pp)\\
 \midrule
-Reported~\cite{wang2025cascade} (avg@8) & 70.8 & 50.1 & 90.4 & 92.1 \\
-Ours, avg@8 & \todo{} & \todo{} & \todo{} & \todo{} \\
-Ours, greedy (diagnostic) & \todo{} & \todo{} & \todo{} & \todo{} \\
+SFT     & 70.8\% & 353/541 &65.25\% &37&$-5.55$\\
+RLHF    & 50.1\% & 336/541 &62.11\% &0&$+12.01$\\
+IF-RL   & 90.4\% & 492/541 &90.94\% &0&$+0.54$\\
+Math-RL & 92.1\% & 497/541 &91.87\% &0&$-0.23$\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
-\todopar{2}{Deviations over 2 pp, without attributing them to decoding unless ablated.}
-\textbf{Per-prompt transitions.} A stage delta hides churn, so for each transition we report prompts newly passed, lost and net under the frozen scorer (letters t/v, \S\ref{sec:limits}), with the range over the 676 shared-letter combinations: \todo{per-transition values and range, after the full same-version rescoring}. \emph{Greedy diagnostic only (not comparable to avg@8; not evidence for H1):} replaying job 76368 (2{,}164 greedy responses) with only the two letter-key verdicts changed to t/v, IF-RL$\to$Math-RL gained 8 prompts and lost 3 (net $+5$); of the 676 combinations, 624 give $+5$ and 52 give $+6$, all with 3 lost.
-
-\textbf{Stage 1.} The base Qwen3-1.7B scores 372/541 (68.8\%) in strict IFEval prompt accuracy under the original scorer (371--372 across the scorer issue in \S\ref{sec:limits}), so the $+5$~pp gate needs at least 400/541. Replacement candidate 76595 trained once, from the base, for 96 updates with a single launch and no resume. Its logs give 3{,}415/6{,}144 rewarded responses (55.6\%); 190/768 groups (24.7\%) had non-zero within-group reward variance, and 10/96 updates had none; re-scoring all 6{,}144 responses with the frozen training reward reproduced the logged rewards, and 95 reference checks showed zero deviation. It averaged 72.5~s per update and generated 2{,}332{,}534 tokens (471.8 tokens/s while decoding), with an 18{,}130~MiB device peak. \textbf{76595 is a pending candidate, not $\pione$}: its six-column Slurm final ledger, the merge and reload, and the strict gates are not yet verified. \todo{$\pione$ IFEval and gate outcome.}
-
-\subsection{Refresh interval and retention at matched gain (I1, H1)}
-\begin{figure}[!htb]
+\begin{figure}[!ht]
 \centering
-\placeholder{3.0cm}{Figure 1. Left: IFEval retention vs.\ MATH-500 gain per run, coloured by $k$, fixed grid marked. Right: $D_s$ per seed with paired 95\% CI and the $\pm3$~pp band. \todo{generate from analysis/ at a cited revision}}
-\caption{\todo{caption after results}}
-\label{fig:main}
+\includegraphics[width=.92\linewidth]{figs/b0-transitions.png}
+\caption{\textbf{Which prompts changed?} Each bar counts transitions in strict correctness between adjacent checkpoints on the same 541 keys. The SFT and RLHF input templates differ for every key.}
+\label{fig:b0}
 \end{figure}
+\lead{Reproduction boundary}The greedy trajectory agrees in direction with all three changes in Tables 2 and 4--6 of Cascade~\cite{wang2025cascade}. The paper averages eight samples ($T=0.6$, top-$p=0.95$). The first local run stopped during scorer replay after 68 greedy batches, before sampling. No verifiable sampled follow-up was available. I could reproduce the qualitative pattern only. The large RLHF discrepancy cannot be assigned to decoding without a controlled comparison.
 
-\begin{table}[!htb]
-\centering\small
-\caption{I1. Matched loss $\bar L$ (pp), retention difference vs.\ $k{=}1$ (pp, positive favors $k$), worst non-target panel drop, math-prompt KL $\bar K$ and generation throughput. \todo{fill; $n$ per arm}}
-\label{tab:i1}
-\begin{tabular}{lcccccc}
+\lead{Scoring failure}Two letter-frequency tests use punctuation as a letter. The upstream checker substitutes a random letter. After the replay failure, a project rule seeded each draw from the source revision and key, fixing 1122 and 1129 to \texttt{t} and \texttt{V} (lowercased for scoring). I used that rule throughout this analysis and before the 0.6B pilot. It does not recover the intended punctuation test. Each key can move one endpoint by up to $100/541=0.185$ pp. For IF-RL and Math-RL, one pass entered and one left each set after the fix, leaving the totals unchanged.
+
+\lead{Length and template effects}The 37 SFT responses that filled the 32,768-token context \emph{including input} accounted for 1,210,078 of 1,396,085 generated tokens (86.68\%). Of those prompts, 19 passed at SFT and 22 at RLHF. The other 504 lost 20 net. All RLHF inputs were 13 tokens longer than at SFT. Rendered inputs agreed across the last three stages. The final transition gained eight passes and lost three, so a positive net change still leaves a retention problem worth measuring.
+
+\lead{Separate 1.7B attempt}Qwen3-1.7B~\cite{yang2025qwen3} scored 372/541 (68.76\%) before RL. In its replacement stage 1 (S1) run of 96 updates, 190/768 prompt groups had mixed rewards and 10/96 updates had none. Just 330/6,144 responses hit 2,048 tokens but consumed 675,840/2,332,534 generated tokens (28.97\%). The planned four-interval, five-seed math study never ran. No merged S1 evaluation was verified. These training diagnostics remain separate from the 0.6B pilot.
+
+\clearpage
+\section{Controlled study 1. Refresh interval at fixed learning rate}
+\lead{Tasks}A one-layer GRU (11,142 parameters, embedding size 24, hidden size 48) maps a task tag and three digits $d,x,y$ in $0,\dots,5$ to two digits. Task A rewards ending in $x$. Task B rewards copying $(x,y)$. For example, at $x=2,y=5$, output $(2,5)$ satisfies B and fails A. The required endings conflict on $5/6$ of payloads, but the tag makes both tasks solvable. Per task, $(d-x-y)\bmod 6$ reserves residue 0 for test and 1 for validation (36 each), leaving 144 training prompts. I evaluate expected reward exactly over two-token outputs at temperature 1 on the test prompts.
+
+\lead{Intervention}After 60 supervised updates on both tasks (Adam, batch 64, rate 0.006), train on A at $k=1$ until validation reward first reaches 80\% (limit 128 updates). The original stage 1 (S1, seed 100) took 37 RL updates and reached test A/B rewards of 81.11/77.93\%. Copy S1 and reset Adam for B. Vary $k$ alone among 1, 2, 4 and 8. Pair shuffled prompts and sampling uniforms by position within each of 48 seeds (1--48). Each arm runs 144 updates of 16 groups of eight fresh responses, or 18,432 responses. A wave of $128k$ responses supplies $k$ updates, one use per response.
+
+\lead{Objective}Both RL stages use group-relative policy optimization (GRPO)~\cite{shao2024deepseekmath}. Subtract the group's mean binary reward and divide by sample SD plus $10^{-4}$ to obtain advantage $A_i$. For token $i$, $\rho_i$ is current probability divided by rollout probability at the same prefix. Minimize the negative mean of $\min(\rho_i A_i,\mathrm{clip}(\rho_i,0.8,1.2)A_i)$ over all 256 tokens per update, borrowing PPO clipping~\cite{schulman2017ppo} and token weighting~\cite{yu2025dapo}. The model samples directly. All weights train at constant rate 0.003, gradient norm cap 1, no KL penalty.
+
+\begin{table}[!ht]
+\caption{\textbf{Fixed-rate refresh sweep.} Mean changes in pp. Endpoint loss is S1 minus final A. Matched retention is A minus the paired $k=1$ reward at equal B gain. Positive favors slower refresh.}
+\label{tab:toy}
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrr@{}}
 \toprule
-$k$ & runs & $\bar L$ & $\bar D$ vs.\ $k{=}1$ & worst drop & $\bar K$ & gen.\ tok/s \\
+$k$&Refreshes&Final A loss&Final B gain&Matched retention [95\% interval]\\
 \midrule
-1 & \todo{} & \todo{} & --- & \todo{} & \todo{} & \todo{} \\
-2 & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-4 & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-8 & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+1 &144&28.86&21.61&reference\\
+2 &72 &28.56&21.63&$+0.336\ [0.194,0.476]$\\
+4 &36 &28.43&21.63&$+0.602\ [0.436,0.772]$\\
+8 &18 &28.09&21.59&$+0.635\ [0.470,0.797]$\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
-\todopar{5}{H1: $D_1..D_5$, $\bar D$, SD, 95\% CI and verdict per the rule in \S\ref{sec:method}; prompt-bootstrap interval; step-144 contrast; last-crossing and minimum-of-maxima sensitivity; exploratory slope; completion and collapse counts.}
+\lead{Matching and uncertainty}For each comparison, take the smallest peak B gain across its arms and seeds (required $\geq3$ pp, here 21.427 pp). Linearly interpolate A at the first upward crossing of 20, 40, 60, 80 and 100\% of that gain. Average the five values within run, then difference within seed. Intervals are pointwise percentile bounds from 10,000 whole-seed resamples with the observed grid fixed (NumPy seed 20261211), without multiplicity correction. This conditions on S1 and the test set. Equal progress can occur at unequal update counts.
 
-\subsection{Does forward KL predict the loss? (H2)}
-\begin{figure}[!htb]
+\lead{A directional counterexample}Matched A loss fell from 7.766 to 7.131 pp at $k=8$ versus $1$. Retention improved in 41/48 pairs, opposite to the predicted loss. Last upward crossings gave $+0.57$ pp $[0.37,0.76]$, and step 144 gave $+0.77$ pp $[0.12,1.40]$. The relative advantage is small beside the 28.09--28.86 pp loss. Repeating one slice eight times instead reduced final retention by 1.58 pp versus ordinary $k=8$ and reduced B gain by 1.36 pp. That control used only 2,304 fresh responses and changed coverage.
+
+\begin{figure}[!ht]
 \centering
-\placeholder{2.3cm}{Figure 2. Run-level $\bar L$ vs.\ $\bar K$ ($n{=}12$), coloured by $k$, with the KL-only fit and leave-one-$k$-out predictions; math- and IF-prompt KL panels. \todo{generate}}
-\caption{\todo{caption}}
-\label{fig:kl}
+\includegraphics[width=\linewidth]{figs/toy-refresh.png}
+\caption{\textbf{Progress and retention.} $k=8$ minus $k=1$ at five gains (48 paired seeds). The largest gain has the widest interval.}
 \end{figure}
-\todopar{4}{H2: $R^2$; out-of-fold RMSE for mean, KL, KL$+\log_2k$; improvement; fold errors; slope sign; out-of-range points; math vs.\ IF KL.}
 
-\subsection{Controls: stage-1 KL penalty (I2) and sample repetition (R)}
-\todopar{3}{I2 vs.\ $k{=}8$, $\beta{=}0$ and R vs.\ $k{=}8$ at step 144 (fixed-step, not matched); R also uses $8\times$ fewer fresh responses. If R is cut, make no claim about repetition.}
+\clearpage
+\section{Controlled study 2. Does ratio clipping matter?}
+\lead{Design}Following the primary result, for each of 24 new paired seeds (201--224), cross $k\in\{1,8\}$ with PPO clipping on or off. Keep the same S1 within setup, sampling streams, model, 144 updates, response count, learning rate, probability ratio and gradient norm cap. Switching off PPO clipping replaces the minimum by $\rho_i A_i$. Match on a six-arm grid per setup, including clipped $k=2,4$. Define $D$ as matched A retention at $k=8$ minus $k=1$, in pp (original grid to 21.469 pp). The interaction is $D_{\rm on}-D_{\rm off}$ within seed. At $k=1$ the ratio is one at the update and both histories coincided.
 
-\subsection{Failure analysis}
-\begin{figure}[!htb]
+\begin{figure}[!ht]
 \centering
-\placeholder{2.1cm}{Figure 3. Per-instruction-type IFEval strict accuracy for $\pione$, $k{=}1$ and $k{=}8$ at the real checkpoint $t_+$ of the top grid level. \todo{generate}}
-\caption{\todo{caption}}
-\label{fig:fail}
-\end{figure}
-\todopar{4}{Instruction types lost; right-to-wrong vs.\ wrong-to-right transitions at real checkpoints; length and entropy shifts; clip and IS-cap fractions by lag; one paired qualitative example; failed runs.}
-
-\begin{figure}[!t]
-\centering
-\includegraphics[width=0.7\linewidth]{figs/toy-mechanism.png}
-\caption{CPU toy, matched A retention vs.\ $k{=}1$ (pp, paired 95\% CIs, 24 seeds per arm). Left: $k{=}8$ with and without PPO clipping in three setups. Middle: fixed vs.\ $1/k$-scaled LR (confounded with slower B learning). Right: longer refresh intervals, 144- and 160-step sweeps with separate grids. From \texttt{toy-model} at \texttt{eb07649}.}
+\includegraphics[width=\linewidth]{figs/toy-mechanism.png}
+\caption{\textbf{GRU interventions.} Circles and squares compare $k=8$ with $k=1$ at matched B gain, with pointwise 95\% intervals. Squares turn off only PPO ratio clipping. Diamonds show the paired difference of differences, on minus off (24 seeds per setup).}
 \label{fig:toy}
 \end{figure}
+\lead{Clipping amplified the difference}On the original setup, $D_{\rm on}=+0.653$ $[0.382,0.927]$ and $D_{\rm off}=+0.061$ $[-0.093,0.215]$. The interaction was $+0.592$ $[0.329,0.836]$, positive in 18/24 pairs. A second S1 (seed 200, 18 A updates) gave $+0.553$ $[0.346,0.752]$. With A requiring $(x+1)\bmod6$ as the last digit and B copying $(y,x)$, all endings conflict. This S1 took 24 A updates and the interaction reached $+0.827$ $[0.615,1.056]$. B started at just 25.49\% there, so comparing setups would also change task difficulty.
 
-\subsection{CPU toy cascade}
-\label{sec:toy}
-We ran the protocol on a CPU toy: an 11{,}142-parameter GRU with full-weight updates. Stage~1 (task A) rewards answers ending in a given digit; stage~2 (task B) rewards copying two digits, so the tasks compete for the final token. Both stages use the same objective with $\epsilon{=}0.2$ and 144 updates of $16\times8$ responses; we report matched A retention, $k{=}8$ minus $k{=}1$, with paired 95\% CIs. In the main sweep (48 seeds per arm, no collapses), $k{=}8$ retained +0.63~pp [0.47, 0.80] more of A, small next to the ${\approx}28$~pp A loss of every arm by step 144. KL-only $R^2$ was 0.36, below the 0.60 criterion, so H2 failed in the toy.
+The removal rule required an interval wholly inside $\pm0.20$ pp or evidence of reversal. The original upper bound missed by 0.015 pp. The other off intervals were $[-0.261,0.117]$ and $[-0.286,0.023]$. None met the rule. A mechanism based solely on smaller stale updates also has a counterexample. At the 126 positive-lag positions, the mean change in parameter $L_2$ step norm versus the same positions at $k=1$ was $+0.00077$ on the original setup but $-0.00435$ under higher conflict.
 
-A frozen follow-up (600 runs, 24 fresh seeds per arm, no collapses; Fig.~\ref{fig:toy}) asked why. With clipping the difference was +0.65 [0.38, 0.93]; without clipping it was +0.06 [$-0.09$, 0.22], an interaction of +0.59 [0.33, 0.84]. The interaction replicated on a new S1 (+0.55 [0.35, 0.75]) and on a higher-conflict task pair (+0.83 [0.61, 1.06]). Stale steps were \emph{larger} than matching $k{=}1$ steps, so clipping is necessary for the toy advantage but a step-size explanation is not supported. The effect was not monotone at large $k$: $k{=}16$ vs.\ $k{=}1$ at 144 steps gave +0.69 [0.47, 0.90], while $k{=}32$ vs.\ its own $k{=}1$ at 160 steps gave +0.01 [$-0.31$, 0.35]. Scaling the LR by $1/k$ retained +1.49 [1.27, 1.73] more at $k{=}8$ than fixed LR, but those arms learned B more slowly (mean peak gains 21.03, 19.74, 17.38~pp at $k{=}2,4,8$; shared support 17.2~pp), so this contrast is confounded with slower learning. One toy family cannot show that staleness helps retention in general; it motivates reporting the active clip fraction by lag in the 1.7B runs.
+\lead{Coverage}Across 288 original and 600 retained follow-up trajectories, none met the collapse rule (20 consecutive trailing eight-step reward means below half the prior positive peak). Evaluations cover steps 0--16, then every fourth step. The 24 follow-up seeds recur across setups.
 
+\subsection{Two further checks on the interpretation}
+\lead{Learning progress}At $k=8$, dividing the rate by $k$ preserved $1.49$ pp more A $[1.27,1.73]$ than the fixed rate on a common seven-arm grid. Mean peak B gain fell from 21.62 to 17.38 pp, restricting the comparison to 17.217 pp. At fixed rate and 144 updates, $k=16$ versus 8 gave $-0.013$ pp $[-0.206,0.170]$. In a separate 160-update comparison, $k=32$ versus 8 gave $-0.480$ pp $[-0.749,-0.198]$. The latter within-grid contrast argues against a uniformly increasing benefit. A mid-sweep revision replaced the 128-step extension with a 144-step comparison and a separate 160-step sweep divisible by 32.
 
-\section{Discussion and limitations}
-\label{sec:limits}
+\lead{Divergence}Using 64 S1 samples on each of 36 held-out A prompts, I averaged full-vocabulary forward KL from S1 on 4,608 prefix positions, then over matched gains. Across 192 primary runs, a linear fit with intercept gave $R^2=0.360$, below the 0.60 criterion, despite improving leave-one-$k$-out RMSE from 0.730 to 0.575 pp versus a training-mean predictor. Adding $\log_2 k$ lowered RMSE to 0.553 pp. Folds share seeds, grid and S1. This measures association on A. A new-domain KL test in a language model would answer a different question.
 
-\textbf{What $k$ identifies.} Our $k$ is a batch-refresh interval, not streaming asynchrony with variable lag. \todo{Interpretation of the H1 result against the toy reversal.}
+\clearpage
+\section{A paired design for instruction retention after math RL}
+The language-model extension separates acquiring a skill from retaining it. A model that never learned an instruction cannot lose that newly acquired behavior. A model that scarcely improves at math may look unusually stable. These considerations motivate an acquisition gate and a signed math change alongside the IF result. This section defines the intended experiment. The final attempt reached only its baseline check.
 
-\textbf{Scale and update form.} A 1.7B LoRA model with 144 updates differs from Cascade's full-parameter 8B and 14B training; stage order and domain pair are fixed. Cascade~8B gained IFEval during Math-RL~\cite{wang2025cascade}, so forgetting may be small \todo{measured pilot range}.
+\subsection{Training data and implementation}
+\lead{Starting model}The pilot used post-trained Qwen3-0.6B~\cite{yang2025qwen3}. The base is its state before this project's RL. For S1, use 14,514 RLVR-IFeval training prompts~\cite{lambert2024tulu3} and a binary constraint reward adapted from Open Instruct's IFEvalG. For math, compare the final boxed answer with the target via Math-Verify 0.9.0~\cite{mathverify}. Parsing has no fallback and rejects values longer than 512 characters. A missing box scores zero.
 
-\textbf{Statistics.} Five pairs give a wide interval; the prompt bootstrap is conditional on one $\pione$, and seeds share about 60\% of their prompts. H2 (20 rows, four $k$) is descriptive.
+\lead{Split and screen}After deduplication and checking against IFEval, IFBench and MATH-500 (0 IF and 77 math benchmark exclusions), reserve 256 prompts per domain for KL and 200 for validation, separate from training. The six split ID lists were disjoint. The test sets were used for scoring and protocol gates, without hyperparameter search. This check cannot exclude semantic overlap with every test. For each of 6,947 MATH training candidates~\cite{hendrycks2021math}, Qwen3-1.7B sampled four answers. The counts of prompts with zero, one, two, three and four successes were 1,214, 552, 566, 804 and 3,811. Keeping one to three successes yielded 1,922 (27.7\%), below the original minimum of 3,000. A documented exception kept this pool without refiltering. Its difficulty for 0.6B remains uncertain.
 
-\textbf{Deviations and failures.} The MATH pool failed its pre-registered gate (1{,}922 $<$ 3{,}000), and $b_{S2}{=}8$ departs from the pre-registered batch rule (\S\ref{sec:setup}). S1 job 76343 aborted after update 96 and is excluded. A resume check (job 76564) failed strict trajectory reproduction, and so did its two uninterrupted control runs: they diverged at update 4 (gradient norm 0.3127824 vs.\ 0.3127929) and gave different reward sums at update 5 (38 vs.\ 39). We claim no determinism, only statistical reproducibility, and formal runs are continuous only.
+\lead{Updates}Both stages use all-linear LoRA~\cite{hu2021lora} (rank 64, alpha 128, dropout 0), learning rate $10^{-5}$ after ten warm-up steps, eight prompts with eight responses each per update and microbatch size two. Training keeps the last 1,024 prompt tokens and generates at most 2,048 new tokens per response. With TRL 0.18.1~\cite{trl}, set generation steps to $k$ times the gradient accumulation count and use one iteration. Here vLLM~\cite{kwon2023vllm} samples separately at temperature 1. Let $c,o,u$ be log probabilities under the current trainer, trainer at rollout and sampler. With the same advantages as in Section 3, the loss is
+\[
+ -\frac{1}{T}\sum_{i=1}^{T} w_i\min\{\rho_i A_i,\mathrm{clip}(\rho_i,0.8,1.2)A_i\},
+ \qquad \rho_i=e^{c_i-o_i}, \qquad w_i=\min(3,e^{o_i-u_i}).
+\]
+$T$ counts all returned tokens in the update, including zero-advantage responses. There is no KL penalty. Even if $\rho_i=1$, sampler correction $w_i$ can differ from one.
 
-\textbf{IFEval scorer.} The pinned checker replaces the target punctuation of keys 1122 and 1129 (\# and !) with a random letter at each call, unsaved in the original scoring. Each key can change a model's score by $1/541=0.185$~pp, so the effect is at most 0.370~pp per model and 0.739~pp on a two-model difference. We freeze one scorer: a pre-registered seed fixes the letters to t (1122) and v (1129) for all models, which are rescored on their original responses; the 676 letter combinations are a diagnostic. \todo{676-combination sensitivity of gates and differences.}
+\subsection{Protocol selected on the final machine}
+\lead{S1 and pairing}After a passing base repeat, S1 would train at $k=1$ for 96 updates (seed 100, 6,144 responses), merge and reload. Require at least 28 additional strict IFEval passes over that machine's base. This second gate was never reached. Each math arm would start from the same merged policy $\pi_1$ with a fresh adapter and optimizer. For seeds 1 and 2, schedule $k=4$ before $1$, preserving complete pairs only. Fixed order risks losing later arms to the budget.
 
-\textbf{Learning rate.} Stability under staleness depends on the product of interval and learning rate~\cite{song2026collapse}; we fix one learning rate across $k$, so results are conditional on it. \todo{collapse counts by $k$.}
+Within a seed, both arms schedule the same 1,152 prompts in the same order, 144 updates and 9,216 fresh responses per arm. Each response enters the loss once. Changing $k$ from 1 to 4 reduces refreshes from 144 to 36 and raises requests per wave from 64 to 256. Lag expands from zero to 0--3 updates. The contrast bundles lag, batch shape and ratio effects. Equal counts do not ensure equal response lengths, compute or elapsed time.
 
+\lead{Evaluation}The selected sparse schedule uses checkpoints every eight updates and evaluates at steps 0 (S1), 16 and 144, with the five tests in Table~\ref{tab:xgpu} at base, S1 and endpoint, and just IFEval and MATH-500 at 16. At each scheduled point, estimate $\KL(\pi_1\Vert\pi)$ separately for IF and math on cached $\pi_1$ prefixes (256 prompts $\times$ 4 responses per domain), summing over the vocabulary and dividing by domain tokens. No S1-to-math KL measurement exists.
 
-\section*{Contributions and acknowledgments}
-Kevin Yang is the sole team member and author: Kevin Yang chose the question, directed and checked the research design, ran the experiments through coding agents, and is responsible for the code and the report. Coding LLMs did much of the work under this direction: Claude (Anthropic) contributed to research design, analysis and writing; OpenAI Codex (GPT-6.3) to engineering, HPC runs and the CPU toy model; and Google Gemini reviewed the plans. \todo{Confirm author verification of all results once it has occurred.} External code and assets: TRL~\cite{trl}, vLLM~\cite{kwon2023vllm}, the released Nemotron-Cascade checkpoints and data~\cite{wang2025cascade}, the Open Instruct IFEvalG checker, the official IFEval and IFBench scorers, and Math-Verify~\cite{mathverify}. Plots and tables come from \todo{immutable protocol, stack and analysis revisions}.
+\clearpage
+\section{The baseline repeat stopped the pilot}
+\lead{Decision rule}The A5000 base measurement and training diagnostics existed before the final A40 repeat. The protocol required a new measurement because the previous adapter had been retired. Before that repeat, the absolute net change allowed for each panel of size $n$ was fixed at $\max(2,\lceil5n/541\rceil)$ prompts. The other four panels together additionally required $541|\sum_{i\ne\mathrm{IFeval}}\Delta_i|\leq5(2{,}419)$, where $\Delta_i$ counts gains minus losses. Every condition had to pass. These requirements were fixed after seeing the old baseline, before seeing the new scores.
 
-\begin{multicols}{2}
-\footnotesize\setlength{\bibsep}{0pt plus 0.3ex}
+\begin{table}[!ht]
+\caption{\textbf{Qwen3-0.6B base repeat.} Counts paired by prompt, A5000 to final A40. Losses pass only on the A5000, gains only on the A40. Flips count both directions. The limit applies to absolute net change.}
+\label{tab:xgpu}
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+Test & $n$ & Old & New & Losses & Gains & Net & Limit & Flips\\
+\midrule
+IFEval~\cite{zhou2023ifeval} &541&316&310&18&12&$-6$&5&5.55\%\\
+MATH-500~\cite{lightman2023verify} &500&271&267&36&32&$-4$&5&13.60\%\\
+IFBench~\cite{pyatkin2025ifbench} &300&52&52&3&3&0&3&2.00\%\\
+GSM8K~\cite{cobbe2021gsm8k} &1,319&137&139&36&38&$+2$&13&5.61\%\\
+MMLU-Redux subset~\cite{gema2024mmluredux} &300&0&0&0&0&0&3&0.00\%\\
+\midrule
+Other four combined &2,419&460&458&75&73&$-2$&22&6.12\%\\
+\bottomrule
+\end{tabular*}
+\end{table}
+\lead{Observed stop}IFEval dropped from 58.41\% to 57.30\%, a net change of $-1.109$ pp. The absolute difference of six exceeded five by one. The 30 flips describe how the totals changed. Even perfect agreement on other panels could not offset this failure. Both fixed-letter prompts were stable. Among the 18 losses, seven involved length constraints and six involved keywords, counted once per prompt. These are categories of failed instructions, distinct from hitting a generation cap.
+
+\lead{What the replay verifies}Both runs recorded the same base revision, prompt and target ordering, non-thinking greedy settings (seed 42, batch limit 64, context 4,096, up to 2,048 new tokens), BF16, PyTorch 2.6.0+cu124, Transformers 4.52.4 and vLLM 0.8.5. Only 976 of 2,960 paired outputs were identical. No identical pair had conflicting correctness. Offline replay reproduced the stored scores, including 1,082 IFEval decisions and 1,668 instruction checks. This checks scorer consistency on saved responses. It cannot rule out common scorer errors or reproduce generation. Host, time and execution details can differ. One run per machine cannot isolate a GPU effect or estimate repeat variance.
+
+\lead{An invalid panel}MMLU-Redux used ten items from each of 30 subjects. The extractor removes text through the last closing thought tag if present, trims whitespace and accepts only a single A--D letter, case insensitive, optionally followed by a period. All 300 responses per run were nonempty and none parsed. The zeros remain in the frozen calculation and reveal no interpretable ability score. IFEval and IFBench require all constraints. GSM8K uses the last number on a valid four-hash answer line. MATH-500 uses the boxed-answer rule.
+
+\subsection{What zero completed pairs leave unknown}
+For a proposed pair, let $L_k$ be S1 minus endpoint IFEval accuracy in pp and $n_{ab}$ count endpoint outcomes $(a,b)$ for $k=1,4$, with 1 a pass. Then $D_s=L_4-L_1=100(n_{10}-n_{01})/541$. Positive means \emph{more loss}, the opposite sign from the GRU retention contrast. Stratify by (base, S1) correctness to distinguish newly learned from persistent passes. Only S1-passing strata admit a loss rate. For S1 failures, report endpoint pass rates instead. Leave rates undefined in empty strata. Report signed MATH-500 gain per arm before interpreting any trade-off. No arm began. Neither this loss contrast nor its relation to KL can be estimated.
+
+\lead{Why the two summaries differ}IFBench stayed at 52 passes while six prompts changed correctness. If gains and losses each increased by one, the net would remain zero and flips would rise by two. Conversely, one additional A40 IFEval pass, all other totals fixed, would have put the repeat at the boundary. These arithmetic examples explain the sensitivity of the rule. They provide no basis for changing it.
+
+\clearpage
+\section{Which costs and failures mattered?}
+\begin{table}[!ht]
+\caption{\textbf{Timing probes and schedule selection.} Each of three probes per row starts from Qwen3-0.6B and lasts eight updates. Seconds per update include generation. Mixed counts groups with both rewards, out of 64 per probe, in column order. Peak GiB is the maximum PyTorch allocation across probes.}
+\label{tab:cost}
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrcl@{}}
+\toprule
+Instance & S1 (s) & $k=1$ (s) & $k=4$ (s) & GiB & Mixed & Forecast (USD)\\
+\midrule
+First A40 &43.41&73.36&59.60&15.41&20/35/43&2 full, 22.62\\
+RTX A5000 &39.65&72.43&55.47&8.80&24/40/42&3 full, 15.86\\
+Final A40 &41.79&72.80&55.90&15.42&21/39/39&2 sparse, 15.87\\
+\bottomrule
+\end{tabular*}
+\end{table}
+\lead{What timing misses}On the last A40, $k=4$ generated on steps 1 and 5. The median of 26.72 seconds misses much of that cost. Among 405,799 active tokens, 567 ratios fell outside the PPO window. Only 102 were in the clipped direction (positive advantage above 1.2 or negative below 0.8), with 0, 16, 45 and 41 hits at lags 0--3. At $k=1$ there were zero hits in 412,981 tokens. The separate sampler correction never reached its cap in these probes. Eight steps end before warm-up finishes. Hit counts alone cannot measure the gradient contribution or long-run retention.
+
+\lead{Budget and reliability}The initial A40 forecast exceeded the USD 17 selection line even for two full pairs. Evaluation and KL-related work accounted for 55.8\% of that projection. A subsequent 3090 transfer failed before experiments. The A5000 selected three full pairs (evaluation every 16 steps), then trained and merged S1. Its 96 updates averaged 47.745 seconds (4,583.51 seconds summed, 4,693.55 controller seconds), with 278 of 768 groups mixed. Two IF inputs of 4,719 and 4,722 tokens already exceeded the 4,096 reference context. The first offending batch halted bank construction. An 8,192-token check with a 2,048-token reserve passed offline. Capacity delays intervened and that S1 was retired unevaluated.
+
+The final A40 forecast three full, two full and two sparse pairs at USD 33.63, 24.31 and 15.87. The GPU quote was USD 0.59/h, the quote including disks 0.623/h and the conservative forecast rate 0.625714/h. Only the sparse schedule fit the revised USD 17.50 selection line (cumulative cap 19.50). Its projected training time exceeded evaluation and KL time, 41,392 versus 27,113 seconds. After baseline failure the controller requested a stop. A proposal to proceed despite the failure was withdrawn. At 16:43 UTC on 14 December 2026 the observed balance change was about USD 2.0334, with storage still accruing. Final charges were unsettled.
+
+\subsection{Discussion}
+\lead{Precision even if completed}For two independent normal seed differences with population SD $\sigma_D$, a paired two-sided $t$ test at 0.05 reaches 80\% power at a mean magnitude of $11.550\,\sigma_D$. For mean $\mu$, this solves $P(|Z+\sqrt{2}\,\mu/\sigma_D|>12.7062|Y|)=0.8$ for independent standard normals. A 2 pp effect would require $\sigma_D\leq0.1732$ pp for that power. The SD is unknown. This hypothetical design was descriptive. The 541 prompts cannot substitute for independent training seeds.
+
+\lead{Selection and coverage}The protocol allowed a separate budget check for each arm, so an expensive first run could prevent a complete pair. With just one shared S1, even successful pairs would describe uncertainty conditional on that start. Each math arm would draw about 60\% of the screened pool. Reusing that pool across seeds limits the range of tasks tested. The pilot does not quantify sensitivity to other datasets, learning rates or acquisitions of the first skill.
+
+\lead{Implications}The GRU contradicts a universal cost of slower refresh, with clipping strengthening a small advantage under matched progress. A short digit task with dense exact evaluation, full-weight updates and one model family provides little basis for extrapolating to sparse rewards, long outputs and LoRA. The language-model hypothesis remains untested. I would first test all lengths and parser coverage, then measure repeat variation within and across machines before fixing a tolerance in a new study. Relaxing this one after seeing the sixth net loss would select which baselines count as reproducible.
+
+\clearpage
+\section*{Contribution and resources}
+\lead{Kevin Yang}Sole team member. I chose the question, directed the design and experiments, and take responsibility for the analysis, code and report. Claude (Anthropic), GPT/Codex (OpenAI) and Gemini (Google) assisted with programming, writing and checks during the project. GPT/Codex assisted with final integration and local verification.
+
+\lead{External work}The implementation uses TRL, vLLM and Math-Verify, NVIDIA and Qwen checkpoints, the cited datasets, Open Instruct's IFEvalG derived from Google Research, and the Google IFEval and AllenAI IFBench scorers. The repository's \texttt{code/PROVENANCE.md} identifies revisions, execution packages and licenses. The public files support analysis of the GRU trajectories, redrawing the 8B aggregate and checking timing and the base decision. They exclude raw language-model responses, weights and private training records.
+\begingroup
+\small\raggedright
+\setlength{\bibsep}{3pt}
 \bibliographystyle{plainnat}
 \bibliography{references}
-\end{multicols}
-
+\endgroup
 \end{document}

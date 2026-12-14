@@ -8,11 +8,3 @@ artifacts/raw/
 *.pt
 hf-cache/
 .env
-/.venv-*/
-/data/
-/logs/
-/evidence/
-/tmp/
-/nltk_data/
-/.cache/
-/*.ext3
