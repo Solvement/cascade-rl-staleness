@@ -33,7 +33,7 @@ Rollout refresh and skill retention in\\cascaded reinforcement learning\par}
 \vspace{4pt}
 {\large\textbf{Kevin Yang}}\hfill\url{https://github.com/Solvement/cascade-rl-staleness}\par
 \vspace{5pt}
-\lead{Abstract}How often should a policy generate fresh data when reinforcement learning (RL) moves from one task to another? I expected slower refresh to hurt retention. In a two-task recurrent network, generating for eight disjoint updates at a time instead of one preserved an extra \textbf{0.635 percentage points} of first-task reward at matched second-task gain (paired 95\% interval 0.470 to 0.797). Proximal policy optimization (PPO) clipping amplified this advantage. Its removal left an inconclusive difference. At 32 updates per refresh, retention fell relative to eight in a separate sweep. On released 8B checkpoints, a net gain of five instruction-following passes after math training hid three losses. On Qwen3-0.6B the baseline repeat changed from 316 to 310 passes, exceeding the five-prompt tolerance by one. The final run stopped after timing and baseline checks, before formal instruction training. An earlier adapter was merged but never evaluated. \textbf{Neither planned pair started.} The language-model effect remains unknown.
+\lead{Abstract}How often should a policy generate fresh data when reinforcement learning (RL) moves from one task to another? I expected slower refresh to hurt retention. In a two-task recurrent network, generating for eight disjoint updates at a time instead of one preserved an extra \textbf{0.635 percentage points} of first-task reward at matched second-task gain (paired 95\% interval 0.470 to 0.797). Proximal policy optimization (PPO) clipping amplified this advantage. Its removal left an inconclusive difference. At 32 updates per refresh, retention fell relative to eight in a separate sweep. On released 8B checkpoints, a net gain of five instruction-following passes after math training hid three losses. On Qwen3-0.6B the baseline repeat fell from 316 to 310 passes, exceeding tolerance. In a separate exploratory run, instruction training gained 53 passes and lost 41 on the same 541 prompts. Its net gain of 12 fell short of the required 28. \textbf{Neither math pair started.} The language-model refresh effect remains unknown.
 
 \section{Why a gain can hide forgetting}
 A model can improve its total score while failing prompts it once answered correctly. In a staged system, a developer may care both about the new successes and about preserving earlier behavior. Nemotron-Cascade~\cite{wang2025cascade} trains one policy through feedback, instruction following (IF), math and programming stages. Different response lengths and verification costs motivate that separation. Its single update per generation batch makes a useful baseline. Splitting a larger batch across several updates can reduce synchronization, but the last update then uses data sampled by an older policy.
@@ -136,7 +136,7 @@ The removal rule required an interval wholly inside $\pm0.20$ pp or evidence of 
 
 \clearpage
 \section{A paired design for instruction retention after math RL}
-The language-model extension separates acquiring a skill from retaining it. A model that never learned an instruction cannot lose that newly acquired behavior. A model that scarcely improves at math may look unusually stable. These considerations motivate an acquisition gate and a signed math change alongside the IF result. This section defines the intended experiment. The final attempt reached only its baseline check.
+The language-model extension separates acquiring a skill from retaining it. A model that never learned an instruction cannot lose that newly acquired behavior. A model that scarcely improves at math may look unusually stable. These considerations motivate an acquisition gate and a signed math change alongside the IF result. I kept the original baseline failure and evaluated acquisition separately in an exploratory continuation (D1).
 
 \subsection{Training data and implementation}
 \lead{Starting model}The pilot used post-trained Qwen3-0.6B~\cite{yang2025qwen3}. The base is its state before this project's RL. For S1, use 14,514 RLVR-IFeval training prompts~\cite{lambert2024tulu3} and a binary constraint reward adapted from Open Instruct's IFEvalG. For math, compare the final boxed answer with the target via Math-Verify 0.9.0~\cite{mathverify}. Parsing has no fallback and rejects values longer than 512 characters. A missing box scores zero.
@@ -151,15 +151,16 @@ The language-model extension separates acquiring a skill from retaining it. A mo
 $T$ counts all returned tokens in the update, including zero-advantage responses. There is no KL penalty. Even if $\rho_i=1$, sampler correction $w_i$ can differ from one.
 
 \subsection{Protocol selected on the final machine}
-\lead{S1 and pairing}After a passing base repeat, S1 would train at $k=1$ for 96 updates (seed 100, 6,144 responses), merge and reload. Require at least 28 additional strict IFEval passes over that machine's base. This second gate was never reached. Each math arm would start from the same merged policy $\pi_1$ with a fresh adapter and optimizer. For seeds 1 and 2, schedule $k=4$ before $1$, preserving complete pairs only. Fixed order risks losing later arms to the budget.
+\lead{S1 and pairing}D1 waived the original requirement for a successful base repeat after that check failed. It retained the acquisition rule. A new S1 trained at $k=1$ for 96 updates (seed 100, 6,144 responses), then merged and reloaded. The gate required a net gain of 28 strict IFEval passes over the A40 base. Each planned math arm would start from the same merged policy $\pi_1$ with a fresh adapter and optimizer. For seeds 1 and 2, schedule $k=4$ before $1$. Fixed order risks losing later arms to the budget.
 
 Within a seed, both arms schedule the same 1,152 prompts in the same order, 144 updates and 9,216 fresh responses per arm. Each response enters the loss once. Changing $k$ from 1 to 4 reduces refreshes from 144 to 36 and raises requests per wave from 64 to 256. Lag expands from zero to 0--3 updates. The contrast bundles lag, batch shape and ratio effects. Equal counts do not ensure equal response lengths, compute or elapsed time.
 
-\lead{Evaluation}The selected sparse schedule uses checkpoints every eight updates and evaluates at steps 0 (S1), 16 and 144, with the five tests in Table~\ref{tab:xgpu} at base, S1 and endpoint, and just IFEval and MATH-500 at 16. At each scheduled point, estimate $\KL(\pi_1\Vert\pi)$ separately for IF and math on cached $\pi_1$ prefixes (256 prompts $\times$ 4 responses per domain), summing over the vocabulary and dividing by domain tokens. No S1-to-math KL measurement exists.
+\lead{Evaluation}The selected sparse schedule uses checkpoints every eight updates and evaluates at steps 0 (S1), 16 and 144, with the five tests in Table~\ref{tab:xgpu} at base, S1 and endpoint, and just IFEval and MATH-500 at 16. At each scheduled point, estimate $\KL(\pi_1\Vert\pi)$ separately for IF and math on cached $\pi_1$ prefixes (256 prompts $\times$ 4 responses per domain), summing over the vocabulary and reporting both per response and per active token. Only the step-zero self-comparison ran.
 
+\lead{Endpoint estimand}For each complete same-seed pair, let $L_k$ be S1 minus step-144 IFEval accuracy in pp. Count endpoint outcomes $(a,b)$ for $k=1,4$ as $n_{ab}$, with 1 a pass. Then $D_s=L_4-L_1=100(n_{10}-n_{01})/541$. Positive means \emph{more loss}, the opposite sign from the GRU retention contrast. Stratify by (base, S1) correctness to distinguish new and persistent passes. For S1 failures report endpoint pass rates. Leave empty strata undefined. Report signed MATH-500 gains per arm alongside $D_s$ and KL.
 \clearpage
-\section{The baseline repeat stopped the pilot}
-\lead{Decision rule}The A5000 base measurement and training diagnostics existed before the final A40 repeat. The protocol required a new measurement because the previous adapter had been retired. Before that repeat, the absolute net change allowed for each panel of size $n$ was fixed at $\max(2,\lceil5n/541\rceil)$ prompts. The other four panels together additionally required $541|\sum_{i\ne\mathrm{IFeval}}\Delta_i|\leq5(2{,}419)$, where $\Delta_i$ counts gains minus losses. Every condition had to pass. These requirements were fixed after seeing the old baseline, before seeing the new scores.
+\section{Why the original pilot stopped}
+\lead{Decision rule}A 96-update RTX A5000 S1 merged but failed during reference-bank construction. Two IF prompts alone had 4,719 and 4,722 tokens, exceeding 4,096. I retired that S1 unevaluated and raised reference context to 8,192, reserving 2,048 for generation. Before the A40 repeat, with the old scores known, I required absolute net change on each panel of size $n$ to be at most $\max(2,\lceil5n/541\rceil)$ prompts. The other four panels together also required $541|\sum_{i\ne\mathrm{IFeval}}\Delta_i|\leq5(2{,}419)$, with $\Delta_i$ gains minus losses. Every condition had to pass.
 
 \begin{table}[!ht]
 \caption{\textbf{Qwen3-0.6B base repeat.} Counts paired by prompt, A5000 to final A40. Losses pass only on the A5000, gains only on the A40. Flips count both directions. The limit applies to absolute net change.}
@@ -179,19 +180,14 @@ Other four combined &2,419&460&458&75&73&$-2$&22&6.12\%\\
 \bottomrule
 \end{tabular*}
 \end{table}
-\lead{Observed stop}IFEval dropped from 58.41\% to 57.30\%, a net change of $-1.109$ pp. The absolute difference of six exceeded five by one. The 30 flips describe how the totals changed. Even perfect agreement on other panels could not offset this failure. Both fixed-letter prompts were stable. Among the 18 losses, seven involved length constraints and six involved keywords, counted once per prompt. These are categories of failed instructions, distinct from hitting a generation cap.
 
-\lead{What the replay verifies}Both runs recorded the same base revision, prompt and target ordering, non-thinking greedy settings (seed 42, batch limit 64, context 4,096, up to 2,048 new tokens), BF16, PyTorch 2.6.0+cu124, Transformers 4.52.4 and vLLM 0.8.5. Only 976 of 2,960 paired outputs were identical. No identical pair had conflicting correctness. Offline replay reproduced the stored scores, including 1,082 IFEval decisions and 1,668 instruction checks. This checks scorer consistency on saved responses. It cannot rule out common scorer errors or reproduce generation. Host, time and execution details can differ. One run per machine cannot isolate a GPU effect or estimate repeat variance.
+\lead{Observed stop}IFEval fell from 58.41\% to 57.30\%. Six net losses exceeded five by one. Both fixed-letter prompts were stable. Seven losses involved length constraints and six involved keywords, counted once per prompt. IFBench's unchanged total hid six flips. The repeat rule limits net changes and can miss such turnover.
 
-\lead{An invalid panel}MMLU-Redux used ten items from each of 30 subjects. The extractor removes text through the last closing thought tag if present, trims whitespace and accepts only a single A--D letter, case insensitive, optionally followed by a period. All 300 responses per run were nonempty and none parsed. The zeros remain in the frozen calculation and reveal no interpretable ability score. IFEval and IFBench require all constraints. GSM8K uses the last number on a valid four-hash answer line. MATH-500 uses the boxed-answer rule.
+\lead{Replay}Both base runs recorded the same revision, prompt and target order, greedy non-thinking settings (seed 42, batch limit 64, context 4,096, at most 2,048 new tokens), BF16, PyTorch 2.6.0+cu124, Transformers 4.52.4 and vLLM 0.8.5. Only 976 of 2,960 paired outputs were identical. No identical pair differed in correctness. Offline replay reproduced the stored scores, including 1,082 IFEval decisions and 1,668 instruction checks. Shared scorer errors remain possible. One run per machine cannot isolate a GPU effect or estimate repeat variance.
 
-\subsection{What zero completed pairs leave unknown}
-For a proposed pair, let $L_k$ be S1 minus endpoint IFEval accuracy in pp and $n_{ab}$ count endpoint outcomes $(a,b)$ for $k=1,4$, with 1 a pass. Then $D_s=L_4-L_1=100(n_{10}-n_{01})/541$. Positive means \emph{more loss}, the opposite sign from the GRU retention contrast. Stratify by (base, S1) correctness to distinguish newly learned from persistent passes. Only S1-passing strata admit a loss rate. For S1 failures, report endpoint pass rates instead. Leave rates undefined in empty strata. Report signed MATH-500 gain per arm before interpreting any trade-off. No arm began. Neither this loss contrast nor its relation to KL can be estimated.
+\lead{Scoring}IFEval and IFBench require all constraints. GSM8K takes the last valid four-hash numeric answer line. MATH-500 uses the boxed-answer rule. On MMLU-Redux (ten questions per subject), the extractor requires a single A--D choice with optional period after removing text through the final closing thought tag. No base output parsed on either machine. These zeros stay in the decision and do not measure subject knowledge.
 
-\lead{Why the two summaries differ}IFBench stayed at 52 passes while six prompts changed correctness. If gains and losses each increased by one, the net would remain zero and flips would rise by two. Conversely, one additional A40 IFEval pass, all other totals fixed, would have put the repeat at the boundary. These arithmetic examples explain the sensitivity of the rule. They provide no basis for changing it.
-
-\clearpage
-\section{Which costs and failures mattered?}
+\subsection{What the eight-step probes could predict}
 \begin{table}[!ht]
 \caption{\textbf{Timing probes and schedule selection.} Each of three probes per row starts from Qwen3-0.6B and lasts eight updates. Seconds per update include generation. Mixed counts groups with both rewards, out of 64 per probe, in column order. Peak GiB is the maximum PyTorch allocation across probes.}
 \label{tab:cost}
@@ -206,24 +202,50 @@ Final A40 &41.79&72.80&55.90&15.42&21/39/39&2 sparse, 15.87\\
 \bottomrule
 \end{tabular*}
 \end{table}
-\lead{What timing misses}On the last A40, $k=4$ generated on steps 1 and 5. The median of 26.72 seconds misses much of that cost. Among 405,799 active tokens, 567 ratios fell outside the PPO window. Only 102 were in the clipped direction (positive advantage above 1.2 or negative below 0.8), with 0, 16, 45 and 41 hits at lags 0--3. At $k=1$ there were zero hits in 412,981 tokens. The separate sampler correction never reached its cap in these probes. Eight steps end before warm-up finishes. Hit counts alone cannot measure the gradient contribution or long-run retention.
+\lead{Selection}The first A40 exceeded the USD 17 screen. A 3090 transfer failed before testing. The A5000 fit three full pairs. On the last A40, three full, two full and two sparse pairs cost a projected USD 33.63, 24.31 and 15.87, respectively. Only the sparse plan fit the revised USD 17.50 screen. It also fit the earlier USD 17 line. I froze it before the failed repeat. The A40 forecast used USD 0.625714/h against a quoted 0.623/h with disk.
 
-\lead{Budget and reliability}The initial A40 forecast exceeded the USD 17 selection line even for two full pairs. Evaluation and KL-related work accounted for 55.8\% of that projection. A subsequent 3090 transfer failed before experiments. The A5000 selected three full pairs (evaluation every 16 steps), then trained and merged S1. Its 96 updates averaged 47.745 seconds (4,583.51 seconds summed, 4,693.55 controller seconds), with 278 of 768 groups mixed. Two IF inputs of 4,719 and 4,722 tokens already exceeded the 4,096 reference context. The first offending batch halted bank construction. An 8,192-token check with a 2,048-token reserve passed offline. Capacity delays intervened and that S1 was retired unevaluated.
+\lead{Speed and lag}On that A40, $k=4$ generated on steps 1 and 5. The median of 26.72 seconds understates its amortized cost. Among 405,799 tokens, 567 ratios left the PPO window. Only 102 had the clipped direction (positive advantage above 1.2 or negative below 0.8), with 0, 16, 45 and 41 hits at lags 0--3. At $k=1$ there were zero hits in 412,981 tokens. These probes ended before warm-up finished. Hit counts alone cannot establish long-run retention.
 
-The final A40 forecast three full, two full and two sparse pairs at USD 33.63, 24.31 and 15.87. The GPU quote was USD 0.59/h, the quote including disks 0.623/h and the conservative forecast rate 0.625714/h. Only the sparse schedule fit the revised USD 17.50 selection line (cumulative cap 19.50). Its projected training time exceeded evaluation and KL time, 41,392 versus 27,113 seconds. After baseline failure the controller requested a stop. A proposal to proceed despite the failure was withdrawn. At 16:43 UTC on 14 December 2026 the observed balance change was about USD 2.0334, with storage still accruing. Final charges were unsettled.
+\clearpage
+\section{A separate test of instruction acquisition}
+\lead{Exploratory deviation D1}After observing the failure in Table~\ref{tab:xgpu}, I defined D1 on 14 December 2026, before new training. I kept that A40 baseline, its scoring rules and the 28-prompt requirement. A fresh S1 trained on 15 December. Eleven earlier recovery attempts produced no D1 updates. This is one training run on one seed.
 
-\subsection{Discussion}
-\lead{Precision even if completed}For two independent normal seed differences with population SD $\sigma_D$, a paired two-sided $t$ test at 0.05 reaches 80\% power at a mean magnitude of $11.550\,\sigma_D$. For mean $\mu$, this solves $P(|Z+\sqrt{2}\,\mu/\sigma_D|>12.7062|Y|)=0.8$ for independent standard normals. A 2 pp effect would require $\sigma_D\leq0.1732$ pp for that power. The SD is unknown. This hypothetical design was descriptive. The 541 prompts cannot substitute for independent training seeds.
+\begin{table}[!ht]
+\caption{\textbf{A40 base to new S1.} Each prompt contributes to exactly one of the four middle counts. Losses pass only at base. Gains pass only at S1. The last column counts responses reaching 2,048 tokens at each stage. All are scored.}
+\label{tab:d1}
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrc@{}}
+\toprule
+Test & Base & Both fail & Gains & Losses & Both pass & S1 & Net & At limit\\
+\midrule
+IFEval &310&178&53&41&269&322&$+12$&27 / 51\\
+MATH-500 &267&191&42&61&206&248&$-19$&47 / 37\\
+IFBench &52&238&10&8&44&54&$+2$&6 / 21\\
+GSM8K &139&1,142&38&127&12&50&$-89$&4 / 20\\
+MMLU-Redux subset &0&296&4&0&0&4&$+4$&3 / 3\\
+\bottomrule
+\end{tabular*}
+\end{table}
+\lead{Why the pilot stopped}S1 solved 53 of 231 previous failures but lost 41 of 310 passes. Strict IFEval rose by 2.22 pp to 322/541, \textbf{16 short of 338}. Across 834 nested instructions, passes rose from 566 to 592. All 676 choices of letters for the two ambiguous checks gave a net gain of 11 or 12 prompts. Among the 477 prompts where neither answer hit the limit, S1 gained 46 and lost 32. That subset is selected by output length and cannot identify a truncation effect.
 
-\lead{Selection and coverage}The protocol allowed a separate budget check for each arm, so an expensive first run could prevent a complete pair. With just one shared S1, even successful pairs would describe uncertainty conditional on that start. Each math arm would draw about 60\% of the screened pool. Reusing that pool across seeds limits the range of tasks tested. The pilot does not quantify sensitivity to other datasets, learning rates or acquisitions of the first skill.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.92\linewidth]{figs/d1-training.png}
+\caption{\textbf{Training reward and output length.} Each point pools 512 responses from eight successive S1 updates. Prompt groups change across blocks. The vertical scales differ.}
+\end{figure}
+\lead{Reward and transfer}Rewarded samples rose from 604/1,536 in the first quarter to 947/1,536 in the last. Truncations rose from 15 to 69. Only 276/768 prompt groups mixed successes and failures. Four updates had none. Training reward on sampled responses and strict greedy generalization measure different behavior.
 
-\lead{Implications}The GRU contradicts a universal cost of slower refresh, with clipping strengthening a small advantage under matched progress. A short digit task with dense exact evaluation, full-weight updates and one model family provides little basis for extrapolating to sparse rewards, long outputs and LoRA. The language-model hypothesis remains untested. I would first test all lengths and parser coverage, then measure repeat variation within and across machines before fixing a tolerance in a new study. Relaxing this one after seeing the sixth net loss would select which baselines count as reproducible.
+\lead{What the math scores mean}GSM8K yielded extractable answers on 264 prompts before and 239 after. On 199 prompts parsed only before, S1 lost 108 passes. On 174 parsed only after, it gained 34. The remaining net change was $-15$ on 65 parsed both times. Of 127 losses, 126 avoided both length caps. Format changes accompany many losses, but an unparsed answer can also be wrong. Only 16 S1 choices parsed on MMLU-Redux. MATH-500 lost 19 net before any math RL.
+
+\lead{Budget}S1 updates averaged 50.01 seconds, above the 41.79-second timing probe. Before S1, I required both a per-arm check and a joint forecast for each pair before its first arm, allowing 25\% extra time and one close-out reserve. Acquisition stopped the study before either pair check. After release, the observed prepaid balance change was USD 4.03 across attempts against a USD 19.50 cap. This figure is a meter reading, subject to settlement.
+
+\lead{Scope}The merged S1 compared with itself gave zero KL on 264,639 IF and 604,409 math tokens. This checks a common starting point only. \textbf{Zero math arms and zero complete pairs} leave $D_s$ and its relation to KL unestimated. Even two independent normal paired seed differences would need a mean of 11.55 population standard deviations for 80\% power at two-sided 0.05. More prompts cannot replace training seeds. The GRU evidence shows a small clipping-sensitive advantage under matched progress. Its short sequences, dense evaluation and full-model updates differ from long responses and low-rank adaptation. I would validate extraction and repeatability before testing acquisition across seeds on a fresh holdout.
 
 \clearpage
 \section*{Contribution and resources}
 \lead{Kevin Yang}Sole team member. I chose the question, directed the design and experiments, and take responsibility for the analysis, code and report. Claude (Anthropic), GPT/Codex (OpenAI) and Gemini (Google) assisted with programming, writing and checks during the project. GPT/Codex assisted with final integration and local verification.
 
-\lead{External work}The implementation uses TRL, vLLM and Math-Verify, NVIDIA and Qwen checkpoints, the cited datasets, Open Instruct's IFEvalG derived from Google Research, and the Google IFEval and AllenAI IFBench scorers. The repository's \texttt{code/PROVENANCE.md} identifies revisions, execution packages and licenses. The public files support analysis of the GRU trajectories, redrawing the 8B aggregate and checking timing and the base decision. They exclude raw language-model responses, weights and private training records.
+\lead{External work}The implementation uses TRL, vLLM and Math-Verify, NVIDIA and Qwen checkpoints, the cited datasets, Open Instruct's IFEvalG derived from Google Research, and the Google IFEval and AllenAI IFBench scorers. The repository's \texttt{code/PROVENANCE.md} identifies revisions, execution packages and licenses. The public files support analysis of the GRU trajectories, redrawing the 8B aggregate and checking timings, both gates and grouped D1 transitions. They exclude raw language-model responses, weights and private training records.
 \begingroup
 \small\raggedright
 \setlength{\bibsep}{3pt}

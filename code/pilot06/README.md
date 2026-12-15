@@ -1,6 +1,6 @@
 # Language-model experiments and input contracts
 
-For a public CPU reproduction use the [root instructions](../../README.md). This page documents how to run a **new** experiment with suitable resources. The 0.6B pilot stopped before formal S1 on the final device. Its earlier merged S1 is retired. No historical run can be resumed here. [Distribution changes](../PROVENANCE.md) affect source identities. The private 1.7B source, twin and scheduler operations are unavailable.
+For a public CPU reproduction use the [root instructions](../../README.md). This page documents how to run a **new** experiment with suitable resources. The original 0.6B protocol stopped at the base repeat. A later [exploratory run](../../results/pilot-0.6B/D1.md) on that A40 trained a new S1 and stopped at acquisition. The earlier A5000 S1 is retired. No historical run can be resumed here. [Distribution changes](../PROVENANCE.md) affect source identities. The private 1.7B source, twin and scheduler operations are unavailable.
 
 ## Separate model environment
 
@@ -56,8 +56,8 @@ Append one operation below to `"$py" -B -m pilot06 --root "$root"`. The CLI runs
 | Phase | Arguments and meaning |
 |---|---|
 | Timing | `smoke --stage S1`, `smoke --stage I1 --k 1`, `smoke --stage I1 --k 4`, then `smoke --stage eval`. Training probes run eight updates each from the base. |
-| Plan and baseline | `freeze --pairs 2 --schedule sparse` selects steps 0, 16, 144. `evaluate --stage base` produces the five panels. On the replacement path compare with [criteria.compare](../pilot06_fresh/criteria.py) before any formal S1. **The actual final path stopped here.** |
-| Conditional acquisition | `train --stage S1`, `merge`, `bank`, `evaluate --stage S1`. Seed 100, 96 steps at k=1. The original bank command has the 4,096-token guard that failed on A5000. The [8,192-token alternative](../pilot06_recovery/reference.py) is separate. A measured S1 gain below 28/541 would require a stop even if evaluation exits 0. |
+| Plan and baseline | `freeze --pairs 2 --schedule sparse` selects steps 0, 16, 144. `evaluate --stage base` produces the five panels. On the replacement path compare with [criteria.compare](../pilot06_fresh/criteria.py) before any formal S1. **The original repeat failed here.** |
+| Conditional acquisition | `train --stage S1`, `merge`, `bank`, `evaluate --stage S1`. Seed 100, 96 steps at k=1. The ordinary `bank` command still enforces the 4,096-token guard that failed on A5000. D1 used the separate [8,192-token reference path](../pilot06_recovery/reference.py) with private run receipts. The [public D1 replay](../../results/pilot-0.6B/D1.md) checks grouped scores and numerical diagnostics. S1 gained 12/541 and stopped under the +28 rule even though evaluation exited 0. |
 | Conditional math | After a passing acquisition, `probe` diagnoses mixed groups. `train --stage I1 --k 4 --seed 1` illustrates the first arm. `evaluate --stage I1 --k 4 --seed 1 --step 16` evaluates its first retained checkpoint. Score every scheduled nonzero step before the next arm. Both seeds use k=4 then 1. No arm was admitted. |
 
 See [training.py](training.py) and [train.py](../cascade/train.py). Both stages use rank-64 all-linear LoRA, BF16, LR 1e-5, ten warm-up steps, microbatch 2, 8 prompts × 8 answers per update. Training retains the last 1,024 prompt tokens and generates at most 2,048 new tokens per response. Each math arm would take 144 updates, saving every eight. The shared S1 point and endpoints include five tests, intermediate points two. Both KL domains use 256 S1 prompts × 4 responses per domain. Greedy base evaluation and reward sampling use different temperatures. GPU allocation targets for vLLM are 0.30 in training and 0.85 in evaluation.

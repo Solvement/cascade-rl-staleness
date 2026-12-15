@@ -37,6 +37,12 @@ With LF bytes, `python -B -c "from pilot06.inputs import code_id; print(code_id(
 
 These are archive fingerprints recorded during reconstruction, distinct from timing archives (`09641b45`, `4758d679`, `e6997d5f` respectively). One source comparison required line-ending normalization. The local controller revision `490542f` includes a later window change. The packaged files cannot be reconstructed byte for byte from that revision alone. The companion was never the deployed primary analyzer. A5000 and final A40 shared the input identity recorded in `pilot06_fresh/__init__.py` (prefix `6236d067`). No archive, raw response, account record or model weights are distributed.
 
+## Exploratory D1 release
+
+The [decision history](../docs/plan/PLAN.md) separates D1 from the original base repeat. D1 retained the frozen training, scoring and sparse protocol. A separate private host handled recovery, identity checks, the exception to the failed repeat and protected shutdown. Its deployment and credentials are excluded from this source distribution. The original baseline gate remains executable and still rejects the original repeat.
+
+The [D1 tables](../results/pilot-0.6B/D1.md) derive from the verified A40 base and fresh S1 records. The release groups exact prompt matches by domain, binary scores, length caps and prediction presence. It publishes numerical update summaries and selected checks. Matching and scoring took place before aggregation. The [public reader](../results/pilot-0.6B/recompute_d1.py) and [Figure 4 generator](../report/figs/make_d1.py) are new analysis code. No original questions, response text, individual IDs, operational logs, adapters or account records are included in these additions.
+
 ## Results and report
 
 - Public aggregate and timing sources derive from `78cb21b1f5a3b5d143d3c4b8a268dc437a55da8f`. The [8B table](../results/b0/b0-greedy-transitions.json) has a descriptive filename and omits the top-level `job` field. It retains the campaign and map fingerprints, fixed margins and paired counts used for Figure 1. The public base table transcribes the earlier report (`e2b279f`). Its old table reference identifies that draft. The two concordant cells are derived. Protocol metadata in this file is historical, not an independent check on weight bytes.
