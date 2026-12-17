@@ -1,0 +1,246 @@
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsfonts,amssymb,booktabs,graphicx,microtype,xcolor}
+\definecolor{linkblue}{HTML}{155C80}
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue]{hyperref}
+\hypersetup{pdfauthor={Kevin Yang},pdftitle={When Does Routing Protect Newly Learned Decisions?},
+ pdfsubject={NYU Deep Learning, Project 3}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\repo}{https://github.com/Solvement/cascade-rl-staleness/tree/project3-acquired-routing}
+\newcommand{\code}{\href{\repo}{\texttt{github.com/Solvement/cascade-rl-staleness/tree/project3-acquired-routing}}}
+\title{When Does Routing Protect\\Newly Learned Decisions?}
+\author{Kevin Yang\\
+New York University\\
+Deep Learning, Project 3 \quad Fall 2026\\
+{\small\code}}
+\makeatletter
+\newcommand{\readrows}[1]{\@@input #1 }
+\makeatother
+\begin{document}
+\maketitle
+\begin{abstract}
+A classifier learns to route bank account complaints, then learns a second codebook for cards. Which decisions acquired in the first stage survive the second? We train a policy on frozen Qwen3.5-2B features with one-step rewards and evaluate 1,600 later complaints. Ordinary continuation loses 56.64\% of newly correct account decisions when the product is named. Our margin-based gate reduces this loss to 1.33\%, while a simple binary switch loses none at the same card accuracy. We prove a retention advantage for a matched hard switch. When product names are hidden, even a retrospective search over 7,337 thresholds cannot keep both accuracy drops within three percentage points. These results identify when routing protects new decisions and where a better task signal is needed.
+\end{abstract}
+
+\section{Introduction}
+A service desk can reuse the same short codes across product lines. For example, the code for opening an account can also mean making a card payment. When the desk adds a product, updating its classifier can change which earlier complaints receive the correct code. Aggregate accuracy gives little information about the fate of cases that the classifier has just learned to handle.
+
+We study this problem using real complaints from the Consumer Financial Protection Bureau (CFPB)~\cite{cfpb} and two simulated local codebooks. A shared policy learns the account task first and the card task second. We hold the inputs, training endpoints and routing score fixed and ask whether applying a \emph{fraction} of the second update protects old decisions while improving new ones. Our proposed gate, \textsc{Shield}, uses the margins of rewarded first-stage decisions to limit that fraction.
+
+Our evaluation follows a fixed set of newly correct complaints across checkpoints. This reveals changes hidden by average accuracy. With product names available, replacing a binary switch with Shield costs 21 previously correct account decisions and repairs 15 across three seeds. The six net errors amount to just 0.25 percentage points, yet 11 losses are on newly acquired cases.
+
+We introduce a matched control that isolates the effect of partial updates, prove its retention property, and enumerate the achievable accuracy trade-off for a fixed routing score. We also test direct supervision and a simpler text classifier. Our claims concern learning local codes in a decision layer. The language model stays frozen throughout the comparison.
+
+\paragraph{Main finding.}
+When product identity is visible, a simple switch recovers both endpoints. Without it, even choosing a threshold after seeing the test labels leaves a combined accuracy shortfall of at least 8.25 points. In this setting, identifying the task is the more promising target for improvement.
+
+\clearpage
+\section{Related work}
+\paragraph{When knowledge is acquired.}
+Feng et al.~\cite{feng} study how early exposure affects robustness to later fine-tuning. Shen et al.~\cite{shen} track gains and losses during reinforcement learning (RL) post-training. Here the first-stage checkpoint defines the same evaluation cohort for every continuation within a seed. This separates retention of newly learned decisions from changes on items the initial model could already solve.
+
+\paragraph{Replay and routing.}
+CoLiR ranks replay candidates by historical policy improvement~\cite{luo}. We adapt this idea to four actions using cached action distributions. Mohta et al.~\cite{mohta} route learned updates according to the input. RAYEN limits steps along a ray to satisfy convex constraints~\cite{rayen}. We use linear margin constraints on stored decisions to construct a monotone gate over a task score. A hard switch built from exactly the same gate tests whether intermediate weights add value.
+
+\section{Study design}
+\subsection{Two tasks with a shared output space}
+The CFPB archive contains consented, redacted consumer narratives and reported issues. We select four issues for each product and assign letters in alphabetical issue order (Table~\ref{tab:codes}). The recorded issue is our target. We cannot verify the underlying banking outcome.
+
+\begin{table}[h]
+\centering
+\caption{Local queue codes. The prompts omit all issue descriptions shown here.}
+\label{tab:codes}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cll@{}}
+\toprule
+Code & Task A: checking or savings & Task B: credit or prepaid card\\
+\midrule
+A & Closing an account & Fees or interest\\
+B & Managing an account & Getting a credit card\\
+C & Opening an account & Making payments\\
+D & Third-party charges to the account & Disputing a purchase on a statement\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Chronological split.}
+Of 4,800 complaints, we use 384 per product from 2018--2019 for training (96 per issue), 96 from 2020 for development, and 720 from 2021 plus 400 from January through October 2022 for exploration. The final test contains 800 per product, 200 per issue, from November 2022 through August 2023. We join predictions to the held-out issue labels only after inference.
+
+We keep short narratives and exclude near duplicates using a Jaccard threshold of 0.65 on normalized character five-grams. Maximum similarity is 0.581 across 5.12 million final-to-earlier pairs and 0.646 within the final panel. These checks cannot rule out shared authorship or pretraining exposure.
+
+\paragraph{Two prompts per complaint.}
+One prompt asks for a queue and lists A through D. A second rewords the request and reverses the list. Both prompts occur during training. For the named condition, each prompt includes the product. In the hidden condition, we replace it with \emph{financial product} and repeat feature extraction and training. The complaints are identical across conditions. Product identity still defines the training stages. At test time there is no retrieval, reward, feedback or adaptation.
+
+\subsection{Acquisition and retention}
+Let $m_{iv}(f)$ denote the score of the correct letter minus the largest competing score on view $v$ of complaint $i$ under policy $f$. Define $C_i(f)=\ind\{\min_v m_{iv}(f)>0\}$. A tie fails. With frozen policy $f_0$ and first-stage policy $f_A$, define the acquired account cohort and its loss as
+\begin{equation}
+ G=\{i\in A:\max_v m_{iv}(f_0)\leq 0,\ C_i(f_A)=1\},\qquad
+ L_G(f)=\frac{1}{|G|}\sum_{i\in G}(1-C_i(f)).
+ \label{eq:g}
+\end{equation}
+We compute the loss within each seed and average the three rates. An initially correct view excludes a complaint from $G$ even if it fails the two-view accuracy test.
+
+\clearpage
+\section{Method}
+\subsection{Sequential policy optimization}
+We freeze Qwen3.5-2B~\cite{qwen}. Each view yields two mean-pooled narrative representations and two final-position representations. We standardize the 8,192 coordinates using A training examples, normalize each vector to unit length and append a bias to obtain $h$. Let $b$ be the four centered next-token logits for the queue letters. The decision scores and sampling policy are
+\begin{equation}
+ z_W(h)=0.1b+Wh,\qquad
+ \pi_W(a\mid h)=\operatorname{softmax}\bigl(z_W(h)/2\bigr)_a .
+ \label{eq:policy}
+\end{equation}
+Only $W\in\mathbb{R}^{4\times8193}$ is trained. Its 32,772 entries start at zero, preserving the frozen winners. A sampled action receives reward one if it matches the recorded code and zero otherwise. For each view we sample 32 actions and use the mean reward of the other 31 as a leave-one-out REINFORCE baseline~\cite{rloo}. The entropy bonus has weight 0.02. Labels support class balancing and the reward verifier.
+
+Each stage takes four passes over 384 complaints, with 16 complaints per step and two views per complaint. This gives 96 updates and 98,304 sampled actions per stage. We reset AdamW at each stage, with learning rate 0.06, zero weight decay and gradient norm capped at 1. We use final checkpoints for seeds 101, 202 and 303. \emph{Plain} continues from $W_A$ to $W_{AB}$ on cards. All routing comparisons use the same endpoints. Write $D=W_{AB}-W_A$.
+
+\subsection{Shield and the limits imposed by acquired margins}
+\paragraph{Memory.}
+We select up to 96 rewarded A training successes. We prioritize examples that correct frozen errors on both prompts, ranking them by the weaker view's $dm/(d+m)$, with initial deficit $d$ and final lead $m$. For the gate, each view must have a rewarded action that is uniquely correct under $W_A$. All selection uses training traces. No test complaint enters memory.
+
+\paragraph{Per-example limit.}
+For stored view $v$ of complaint $i$, the correct action $y$ leads each rival $j$ by $m_{ivj}>0$ under $W_A$. Let $q_{ivj}=(D_j-D_y)h_{iv}$. Applying a fraction $\alpha$ of the update changes the lead to $m_{ivj}-\alpha q_{ivj}$. To retain at least 90\% of every stored lead, set
+\begin{equation}
+ u_i=\min\left(\{1\}\cup
+ \left\{\frac{0.1m_{ivj}}{q_{ivj}}:q_{ivj}>0,\ v\in\{1,2\},\ j\ne y\right\}\right).
+ \label{eq:bound}
+\end{equation}
+We chose the 90\% fraction after a development check. The bound holds on the cached examples in exact arithmetic. It gives no guarantee on unseen inputs.
+
+\paragraph{Gate.}
+Fit a ridge score $s(h)=w^\top h$ with penalty 0.1, target zero for memory views and one for all B training views. Let $r_i$ be the maximum fitted or leave-one-view-out score across both views of memory item $i$. The other view may remain in the fit. Widen coverage below 0.5 by setting $c_i=r_i+\tfrac12\max(0,0.5-r_i)$. Define
+\begin{equation}
+ g(s)=\min\bigl(\{1\}\cup\{u_i:c_i\geq s\}\bigr),\qquad
+ z_{\mathrm{Shield}}(h)=z_{W_A}(h)+g(s(h))Dh .
+ \label{eq:gate}
+\end{equation}
+This is the largest nondecreasing gate satisfying $g(c_i)\leq u_i$. Indeed, any feasible gate at $s\leq c_i$ is bounded by $u_i$. The minimum itself respects each cutoff and can only increase as constraints drop out.
+
+\paragraph{Matched controls.}
+\emph{Hard} uses $\ind\{g(s)=1\}$, \emph{Binary} uses $\ind\{s\geq0.5\}$ and \emph{Linear} clips $s$ to $[0,1]$. Each uses one backbone pass per view. Shield stores up to 73,929 floats for the endpoint matrices, ridge weights and knots, excluding the shared scaler. We can recover $W_A$ from $W_{AB}$ and $D$.
+
+\paragraph{Compute.}
+Each NYU Burst job requested one GPU. We extracted features on A100 40 GB devices in BF16. The broader study used 3.29 allocated GPU-hours in 47 completed jobs, or 4.27 including interrupted attempts. The direct supervision controls ran on CPU.
+
+\clearpage
+\section{Results}
+\paragraph{Criteria.}
+For each seed, we require an A gain of at least 15 percentage points (pp), at least 60 acquired cases and over 40\% accuracy on each task once learned. We added the accuracy floor after a weak pilot. We require lower 95\% bounds above $+10$ pp for B improvement over $f_A$ and above $-3$ pp for both A change from $f_A$ and B change from Plain. The upper bound on $L_G$ must be below 10\%. These are study tolerances.
+
+We resample complaints 20,000 times within each product, keeping views, methods and seeds together. Percentile intervals condition on the three fitted seeds. With no observed losses the bootstrap interval collapses, so the estimate gives limited information about future errors.
+
+\begin{table}[h]
+\centering
+\caption{NYU GPU results (\%) on 800 cases per task. A and B require both views correct. Loss is $100L_G$ after B. The last row supplies the true product. Bold loss marks the best learned switch.}
+\label{tab:gpu}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ &\multicolumn{3}{c}{Product named}&\multicolumn{3}{c}{Product hidden}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Policy & A $\uparrow$ & B $\uparrow$ & Loss $\downarrow$ & A $\uparrow$ & B $\uparrow$ & Loss $\downarrow$\\
+\midrule
+\readrows{policies.tex}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Both tasks are learned.}
+With products named, the frozen model gets one account case right on both prompts. The individual prompts score 20\% and 23\%. A constant letter would give 25\% joint accuracy. After A, joint accuracy reaches 55.71\%. Plain then raises B accuracy by 42.83 pp [39.25, 46.42] with names and 47.13 pp [43.33, 50.83] without them (Table~\ref{tab:gpu}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{loss.pdf}
+\caption{Acquired account decisions lost (\%). Dots give the mean of three seed-specific rates. Bars show paired 95\% bootstrap intervals. The two panels share a scale. Lower is better.}
+\label{fig:loss}
+\end{figure}
+
+\paragraph{Switching versus interpolation.}
+With product names, Shield loses 11 acquired seed--complaint pairs, or 1.33\% [0.48, 2.43]. Its A accuracy changes by $-0.25$ pp [$-0.79$, $+0.29$] from $f_A$. Binary loses none. Both match Plain on B. Without names, Shield loses 19.98\% [15.69, 24.52] and Binary loses 18.73\% [14.52, 23.17]. Both exceed the 10\% ceiling (Figure~\ref{fig:loss}).
+
+\clearpage
+\section{Why do partial updates lose decisions?}
+\paragraph{Proposition 1 (retention under a matched switch).}
+\emph{For any pair of endpoints and any gate $g$ taking values in $[0,1]$, replacing $g$ with $\ind\{g=1\}$ cannot increase the loss in Eq.~\eqref{eq:g}.}
+
+\emph{Proof.}
+Fix a complaint $i\in G$ retained by the soft gate. For each view with $g=1$, Hard uses the same endpoint and therefore makes the same correct decision. Where $g<1$, Hard returns $f_A$, which is correct on both views by definition of $G$. Hence Hard also retains $i$. Summing over $G$ yields $L_G(\mathrm{Hard})\leq L_G(\mathrm{Shield})$ for Eq.~\eqref{eq:gate}. \hfill$\square$
+
+This result leaves room for interpolation to improve B or repair mistakes outside $G$. With names, Shield loses eight additional acquired decisions relative to Hard and gains no card decisions. Without names, it loses seven more and gains one card decision. No card decision changes from correct to incorrect in either comparison. Counts are paired across policies and sum over seeds. Binary also preserves every Hard success on $G$ in these runs. That ordering depends on the fitted gates.
+
+\paragraph{An error on one prompt.}
+For a held-out account-closing complaint, the A policy leads by 2.434 on the first prompt and 0.083 on the reversed prompt. Shield applies just 3.05\% of the update. The first lead stays positive at 2.006. The second drops to $-0.164$ and the model now selects opening an account. Hard keeps both answers. This example is row 369 (zero-based) for seed 101 in the named archive. The training constraints in Eq.~\eqref{eq:bound} do not apply to this unseen complaint.
+
+\subsection{Can a different threshold recover both tasks?}
+Consider switching each view from $f_A$ to Plain when its clipped score exceeds or equals a shared threshold. We evaluate every distinct score and include both constant policies. Tied scores switch together. Between consecutive scores no decision can change, so this exhausts the rule.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{threshold.pdf}
+\caption{Accuracy drops relative to the A checkpoint on accounts and Plain on cards. Blue joins consecutive threshold settings near the origin. Shading marks the three-point limit per task. Orange marks a minimum sum over all settings, including those outside the plot. The dashed line shows the minimum sum for hidden products.}
+\label{fig:sweep}
+\end{figure}
+
+With names, 677 of 6,330 settings meet both accuracy limits. Without names, none of 7,337 does (Figure~\ref{fig:sweep}). The smallest combined drop is 8.25 pp, above the allowed sum of 6 pp. Even a different threshold for each seed costs at least 7.92 pp in total. This retrospective bound uses test labels. It applies to the observed complaints, fixed endpoints and clipped score with binary switching.
+
+\paragraph{Asymmetric routing errors.}
+Without product names, Binary routes 2,070 of 4,800 account views to the wrong endpoint, versus 99 of 4,800 card views. The ridge fit uses 96 selected account complaints and 384 card complaints. Selection, imbalance and ambiguity could all contribute. A follow-up could randomize memory balance while holding the endpoints fixed, then evaluate product and issue jointly on a fresh time block.
+
+\clearpage
+\section{Additional controls}
+\subsection{Sensitivity to the cohort and model capacity}
+\paragraph{Excluding ties.}
+With names, $G$ contains 278, 276 and 266 complaints. Requiring the correct letter to trail a rival strictly on both initial views leaves 216, 216 and 209. Plain still loses 51.74\%, Shield 1.40\% and Binary 0\%. This check addresses the low joint accuracy of the frozen model. Neither the prevalence of frozen ties nor the choice to count them as failures explains the ordering. For the three named runs, 351, 375 and 306 card cases move from strictly wrong on both prompts after A to correct on both after Plain.
+
+\paragraph{A single shared head.}
+Routed methods store two endpoints. We therefore include controls that return one linear readout (Table~\ref{tab:gpu}). Uniform and Gain replay resample old rewarded actions with a cached distribution penalty. Gain selects large historical improvements. Reversal projection removes weight changes along old feature directions selected from corrected mistakes. These alternatives reduce losses relative to Plain but give up card accuracy. Compressing Shield into a single matrix by ridge regression loses 45.88\% of $G$ with the product named.
+
+\subsection{Does direct supervision eliminate forgetting?}
+We reran the head training on CPU with the same saved NYU features, batch order, step counts, learning rate, temperature and entropy bonus. Each first-stage policy branches into two continuations. Policy gradient (PG) samples actions and receives match rewards. Cross-entropy (CE) observes the correct letter directly. We match update counts, while supervision, gradient magnitudes and cost differ. The CPU sampler also differs from the GPU sampler, so the comparisons below stay within Table~\ref{tab:cpu}.
+
+\begin{table}[h]
+\centering
+\caption{Exploratory CPU control (\%). The two continuations of each first-stage fit share $W_A$ and $G$. Changing the first-stage objective changes the cohort. All runs use the same test complaints.}
+\label{tab:cpu}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Objective} & \multicolumn{2}{c}{After A} & \multicolumn{3}{c}{After B}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-8}
+Product & A & B & A acc. & B acc. & A acc. & B acc. & Loss $\downarrow$\\
+\midrule
+\readrows{cpu.tex}
+\bottomrule
+\end{tabular*}
+\end{table}
+
+After a PG first stage with the product named, switching B to CE raises B accuracy by 10.04 pp [7.96, 12.17]. The change in $L_G$ is $-0.30$ pp [$-3.81$, $+3.19$]. Without names, CE reduces the loss by 11.30 pp [8.13, 14.72] and changes B accuracy by $+0.50$ pp [$-1.17$, $+2.17$]. More than half of the newly acquired cases are still lost. Training both stages with CE also loses over 60\% under either condition. These follow-up intervals are descriptive and unadjusted for comparison selection.
+
+\subsection{Do these complaints require a language model?}
+We fit $\ell_2$-regularized logistic regressions on word unigrams and bigrams plus within-word character three- to five-grams. The vocabulary and TF--IDF weights use the same 768 training narratives. Separate product classifiers score 60.25\% on accounts and 76.88\% on cards. A pooled classifier without product metadata scores 51.50\% and 73.63\%. These models ignore the prompt, so the two views yield identical decisions. They have direct labels and no sequential parameter overwrite. Where product labels are reliable, these separate classifiers merit a first deployment trial.
+
+\clearpage
+\section{Discussion}
+\paragraph{What does the gate buy?}
+A conservative training constraint can protect every cached lead while an unseen decision fails on just one prompt. In this study the fractional update recovers only one additional card decision across the two conditions relative to the matched hard switch. The small gain gives us little reason to use fractional updates for these endpoints. A simple switch with product metadata restores the reference accuracies exactly.
+
+Even perfect retention can conceal negative transfer. With product names, training B alone from a zero head using the A scaler reaches 73.17\% on cards, compared with 64.50\% after A. Matching the continuation endpoint leaves that gap intact. A practical evaluation should therefore include a separately trained B policy as well as a forgetting metric.
+
+\paragraph{Where the evidence ends.}
+The problem is a one-step contextual bandit on frozen features. A correct local letter can mask a mistaken product. Actual dispatch would require choosing one of eight departments. The four-letter scheme is simulated, and short, balanced complaints differ from production traffic. These findings establish neither new financial knowledge in the backbone nor a need for RL in complaint classification.
+
+An exploratory LoRA pilot failed to establish a robust first-stage policy. We changed the training setup to isolate the decision layer. Earlier periods informed the design. The later test panel was separate, but the CPU controls and retrospective analyses reuse it. The intervals quantify complaint variability conditional on three fitted seeds.
+
+\section*{Contributions and reproducibility}
+Kevin Yang was the sole student. He set the research direction, specified the computing and evaluation goals, required evidence of newly learned decisions and challenged the interpretation of results. OpenAI Codex and its agents assisted with literature review, design, implementation, execution, verification, analysis and writing. The implementation uses PyTorch, Transformers, NumPy, SciPy and scikit-learn. ReportLab generated the figures. The repository includes anonymous scores, data reconstruction, training and offline verification.
+
+\begin{thebibliography}{8}
+\small
+\bibitem{cfpb} Consumer Financial Protection Bureau. \href{https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/}{Consumer Complaint Database narratives archive}. Volumes 2--4, 2018--2023.
+\bibitem{feng} L. Feng, G. R. Ghosal, J. M. Springer, Z. Zhong, and A. Raghunathan. \href{https://arxiv.org/abs/2605.12705}{Early data exposure improves robustness to subsequent fine-tuning}. In \emph{COLM}, 2026.
+\bibitem{shen} J. Shen, S. Milani, A. Krishnamurthy, and J. T. Ash. \href{https://arxiv.org/abs/2611.35529}{Endogenous forgetting in RL post-training}. \emph{arXiv:2611.35529}, 2026.
+\bibitem{luo} Q.-W. Luo, H. Gao, S. Ren, X. Chen, and S.-J. Huang. \href{https://arxiv.org/abs/2611.25989}{Policy improvement-guided replay for continual reinforcement learning}. \emph{arXiv:2611.25989}, 2026.
+\bibitem{mohta} J. Mohta, K. E. Ak, G. G. Lee, D. Dimitriadis, Y. Xu, and M. Shen. \href{https://aclanthology.org/2026.aacl-long.99/}{Routing-based continual learning for multimodal large language models}. In \emph{IJCNLP-AACL}, pp. 2177--2192, 2026.
+\bibitem{rayen} J. Tordesillas, V. Klemm, J. P. How, and M. Hutter. \href{https://arxiv.org/abs/2307.08336}{RAYEN: Imposition of hard convex constraints on neural networks}. \emph{International Journal of Robotics Research}, accepted, 2026.
+\bibitem{qwen} Qwen Team. \href{https://huggingface.co/Qwen/Qwen3.5-2B}{Qwen3.5-2B model card and weights}. Hugging Face, 2026.
+\bibitem{rloo} A. Ahmadian, C. Cremer, M. Gall\'e, M. Fadaee, J. Kreutzer, O. Pietquin, A. \"Ust\"un, and S. Hooker. \href{https://aclanthology.org/2024.acl-long.662/}{Back to basics: Revisiting REINFORCE-style optimization for learning from human feedback in LLMs}. In \emph{ACL}, pp. 12248--12267, 2024.
+\end{thebibliography}
+\end{document}
