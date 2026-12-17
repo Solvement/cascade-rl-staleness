@@ -1,0 +1,366 @@
+{
+  "visible": {
+    "seeds": [
+      101,
+      202,
+      303
+    ],
+    "g": [
+      291,
+      264,
+      273
+    ],
+    "g_strict": [
+      227,
+      205,
+      212
+    ],
+    "thresholds": 6321,
+    "thresholds_passing_both": 729,
+    "arms": {
+      "base": {
+        "A": 0.00125,
+        "B": 0.00125,
+        "loss_G": 1.0,
+        "loss_strict": 1.0,
+        "pass_all": null
+      },
+      "a": {
+        "A": 0.556667,
+        "B": 0.216667,
+        "loss_G": 0.0,
+        "loss_strict": 0.0,
+        "pass_all": null
+      },
+      "b": {
+        "A": 0.204167,
+        "B": 0.72625,
+        "loss_G": 0.836683,
+        "loss_strict": 0.819618,
+        "pass_all": null
+      },
+      "plain": {
+        "A": 0.330833,
+        "B": 0.5975,
+        "loss_G": 0.524626,
+        "loss_strict": 0.492271,
+        "pass_all": false
+      },
+      "slow": {
+        "A": 0.38125,
+        "B": 0.5525,
+        "loss_G": 0.401557,
+        "loss_strict": 0.352945,
+        "pass_all": false
+      },
+      "edge": {
+        "A": 0.44625,
+        "B": 0.463333,
+        "loss_G": 0.277585,
+        "loss_strict": 0.24125,
+        "pass_all": false
+      },
+      "generic": {
+        "A": 0.480833,
+        "B": 0.480417,
+        "loss_G": 0.215554,
+        "loss_strict": 0.18594,
+        "pass_all": false
+      },
+      "scramble": {
+        "A": 0.44625,
+        "B": 0.463333,
+        "loss_G": 0.277585,
+        "loss_strict": 0.24125,
+        "pass_all": false
+      },
+      "gain": {
+        "A": 0.39375,
+        "B": 0.565833,
+        "loss_G": 0.375779,
+        "loss_strict": 0.335327,
+        "pass_all": false
+      },
+      "uniform": {
+        "A": 0.45375,
+        "B": 0.519583,
+        "loss_G": 0.268252,
+        "loss_strict": 0.235545,
+        "pass_all": false
+      },
+      "kl": {
+        "A": 0.42125,
+        "B": 0.5175,
+        "loss_G": 0.297844,
+        "loss_strict": 0.265751,
+        "pass_all": false
+      },
+      "cross": {
+        "A": 0.474167,
+        "B": 0.555,
+        "loss_G": 0.207819,
+        "loss_strict": 0.189665,
+        "pass_all": false
+      },
+      "random": {
+        "A": 0.504583,
+        "B": 0.521667,
+        "loss_G": 0.179237,
+        "loss_strict": 0.162714,
+        "pass_all": false
+      },
+      "gainproj": {
+        "A": 0.493333,
+        "B": 0.549583,
+        "loss_G": 0.208871,
+        "loss_strict": 0.193074,
+        "pass_all": false
+      },
+      "shield": {
+        "A": 0.554167,
+        "B": 0.5975,
+        "loss_G": 0.010577,
+        "loss_strict": 0.01054,
+        "pass_all": true
+      },
+      "binary": {
+        "A": 0.556667,
+        "B": 0.5975,
+        "loss_G": 0.0,
+        "loss_strict": 0.0,
+        "pass_all": true
+      },
+      "line": {
+        "A": 0.549583,
+        "B": 0.5975,
+        "loss_G": 0.041467,
+        "loss_strict": 0.045722,
+        "pass_all": true
+      },
+      "cap": {
+        "A": 0.43625,
+        "B": 0.5975,
+        "loss_G": 0.256495,
+        "loss_strict": 0.219858,
+        "pass_all": false
+      },
+      "squash": {
+        "A": 0.39625,
+        "B": 0.60375,
+        "loss_G": 0.406579,
+        "loss_strict": 0.360663,
+        "pass_all": false
+      },
+      "flat": {
+        "A": 0.555833,
+        "B": 0.223333,
+        "loss_G": 0.007066,
+        "loss_strict": 0.006031,
+        "pass_all": false
+      },
+      "oracle": {
+        "A": 0.556667,
+        "B": 0.5975,
+        "loss_G": 0.0,
+        "loss_strict": 0.0,
+        "pass_all": true
+      },
+      "randomcap": {
+        "A": 0.55875,
+        "B": 0.5975,
+        "loss_G": 0.002484,
+        "loss_strict": 0.001626,
+        "pass_all": true
+      },
+      "hard": {
+        "A": 0.555833,
+        "B": 0.5975,
+        "loss_G": 0.002366,
+        "loss_strict": 0.003041,
+        "pass_all": true
+      }
+    }
+  },
+  "hidden": {
+    "seeds": [
+      101,
+      202,
+      303
+    ],
+    "g": [
+      280,
+      272,
+      272
+    ],
+    "g_strict": [
+      212,
+      205,
+      205
+    ],
+    "thresholds": 7328,
+    "thresholds_passing_both": 0,
+    "arms": {
+      "base": {
+        "A": 0.0,
+        "B": 0.00125,
+        "loss_G": 1.0,
+        "loss_strict": 1.0,
+        "pass_all": null
+      },
+      "a": {
+        "A": 0.570417,
+        "B": 0.213333,
+        "loss_G": 0.0,
+        "loss_strict": 0.0,
+        "pass_all": null
+      },
+      "b": {
+        "A": 0.20125,
+        "B": 0.72375,
+        "loss_G": 0.854377,
+        "loss_strict": 0.852125,
+        "pass_all": null
+      },
+      "plain": {
+        "A": 0.292917,
+        "B": 0.684583,
+        "loss_G": 0.627451,
+        "loss_strict": 0.615785,
+        "pass_all": false
+      },
+      "slow": {
+        "A": 0.362083,
+        "B": 0.6375,
+        "loss_G": 0.481618,
+        "loss_strict": 0.453168,
+        "pass_all": false
+      },
+      "edge": {
+        "A": 0.396667,
+        "B": 0.450833,
+        "loss_G": 0.382983,
+        "loss_strict": 0.37235,
+        "pass_all": false
+      },
+      "generic": {
+        "A": 0.420833,
+        "B": 0.419583,
+        "loss_G": 0.329097,
+        "loss_strict": 0.30438,
+        "pass_all": false
+      },
+      "scramble": {
+        "A": 0.396667,
+        "B": 0.450833,
+        "loss_G": 0.382983,
+        "loss_strict": 0.37235,
+        "pass_all": false
+      },
+      "gain": {
+        "A": 0.372917,
+        "B": 0.631667,
+        "loss_G": 0.435294,
+        "loss_strict": 0.423953,
+        "pass_all": false
+      },
+      "uniform": {
+        "A": 0.416667,
+        "B": 0.600417,
+        "loss_G": 0.357528,
+        "loss_strict": 0.329038,
+        "pass_all": false
+      },
+      "kl": {
+        "A": 0.410833,
+        "B": 0.57625,
+        "loss_G": 0.365861,
+        "loss_strict": 0.344923,
+        "pass_all": false
+      },
+      "cross": {
+        "A": 0.425,
+        "B": 0.600833,
+        "loss_G": 0.331338,
+        "loss_strict": 0.303935,
+        "pass_all": false
+      },
+      "random": {
+        "A": 0.478333,
+        "B": 0.552917,
+        "loss_G": 0.251926,
+        "loss_strict": 0.237536,
+        "pass_all": false
+      },
+      "gainproj": {
+        "A": 0.466667,
+        "B": 0.5725,
+        "loss_G": 0.270588,
+        "loss_strict": 0.27011,
+        "pass_all": false
+      },
+      "shield": {
+        "A": 0.459583,
+        "B": 0.680417,
+        "loss_G": 0.214741,
+        "loss_strict": 0.171944,
+        "pass_all": false
+      },
+      "binary": {
+        "A": 0.464167,
+        "B": 0.67875,
+        "loss_G": 0.197794,
+        "loss_strict": 0.157524,
+        "pass_all": false
+      },
+      "line": {
+        "A": 0.456667,
+        "B": 0.665833,
+        "loss_G": 0.254832,
+        "loss_strict": 0.216989,
+        "pass_all": false
+      },
+      "cap": {
+        "A": 0.360833,
+        "B": 0.684167,
+        "loss_G": 0.445413,
+        "loss_strict": 0.390719,
+        "pass_all": false
+      },
+      "squash": {
+        "A": 0.354167,
+        "B": 0.680833,
+        "loss_G": 0.503536,
+        "loss_strict": 0.482114,
+        "pass_all": false
+      },
+      "flat": {
+        "A": 0.57125,
+        "B": 0.218333,
+        "loss_G": 0.002451,
+        "loss_strict": 0.001626,
+        "pass_all": false
+      },
+      "oracle": {
+        "A": 0.570417,
+        "B": 0.684583,
+        "loss_G": 0.0,
+        "loss_strict": 0.0,
+        "pass_all": true
+      },
+      "randomcap": {
+        "A": 0.47625,
+        "B": 0.661667,
+        "loss_G": 0.183964,
+        "loss_strict": 0.155469,
+        "pass_all": false
+      },
+      "hard": {
+        "A": 0.460833,
+        "B": 0.679583,
+        "loss_G": 0.211064,
+        "loss_strict": 0.170318,
+        "pass_all": false
+      }
+    }
+  }
+}

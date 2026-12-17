@@ -1,0 +1,30 @@
+{
+  "panels": {
+    "dates": "63a140fc8053daae7a345874e461ef5d12c1d7c1311db17b78f4636dab12d78d",
+    "test": "9d918f3eea728ac780b8176af55d387d3098361627796f3a82189fe273ea4851",
+    "train": "e14807795b7f172be123879a8bc0da75d8bab9134ab1ef17f900e4cbc0180d43",
+    "truth": "0df44272c716e10cfc03d3347bc3bd5afc72c5e85808797637d1f13bf76b0033",
+    "later": "f94a2fbcbce4a2adc1bce0f75eeb4d9295bd5b9820663fc43a47fa011f9f7fec",
+    "later_truth": "5aea87876a25abdee1bf1edb97cb335b16d85a4f5421f0dbd91e4612a10fb800",
+    "confirm": "91ad19f028438f048e9dcf37a59a8d5422a06eff570b56d10a8d7357b491ff44",
+    "confirm_truth": "6377b6e85ad6a6f2fbb76fea64d5d533d84d229d00cd7fbacc9be314b92492f8"
+  },
+  "archives": [
+    {
+      "url": "https://files.consumerfinance.gov/f/documents/CCDB_Export_2_May_2018_through_April_2021.zip",
+      "sha256": "4b33ffc92fa0236836228c5618b7247f0f59ffef35760a45175c858a0d5aaf45",
+      "bytes": 164598156
+    },
+    {
+      "url": "https://files.consumerfinance.gov/f/documents/CCDB_Export_3_May_2021_through_October_2022.zip",
+      "sha256": "b8b195ff7d6b8e137bd0f37d13d90c0efb4f216c08dff3c4af91f02af3756130",
+      "bytes": 128680448
+    },
+    {
+      "bytes": 115518181,
+      "sha256": "547e8bdb07961861d4bacabff74fd2dd7358c04d225b492b286c37920cb39921",
+      "url": "https://files.consumerfinance.gov/f/documents/CCDB_Export_4_November_2022_through_August_2023.zip"
+    }
+  ],
+  "config": "ed1c1723241f23f7f4e23430759cbd7dcfb4103cbdfe052bfe7626b57c2615b4"
+}

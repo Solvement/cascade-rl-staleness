@@ -1,3 +1,0 @@
-# Last replacement decision
-
-[rules.py](rules.py) selects full three, full two or sparse two in that order. It adds prior spend once, includes the initial hour, reserves time for baseline export and binding, and allows at least 9,000 seconds for close-out. The first projection within USD 17.50 wins. The cumulative limit was USD 19.50. The final A40 selected sparse two, then only the base repeat was admitted. [Public numerical replay](../../results/pilot-0.6B/FINAL-A40.md) needs no controller state or host. Execution and local controller revisions differ as described in [provenance](../PROVENANCE.md).

@@ -1,0 +1,4 @@
+# Keep archived result file bytes identical across operating systems.
+* -text
+*.npz binary
+*.pdf binary

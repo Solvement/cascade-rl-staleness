@@ -1,5 +1,0 @@
-# Primary pilot analyzer
-
-From `code/` run `python -B -m unittest discover -s pilot06_analysis -t . -v` for synthetic fixtures. The private-data entry `python -B -m pilot06_analysis --root ROOT --gate` expects a protocol, base, merged S1, bank, evaluations, inventories and receipts. This is the **+28 acquisition gate**, distinct from the replacement baseline check. A valid insufficient gain exits 1 and missing evidence exits 2. Omitting `--gate` requests scheduled math comparisons after a passing S1. Optional `--costs` supplies charges by attempt. Unknown costs remain null.
-
-The primary report aligns question IDs within each seed and measures the difference in IFEval loss at update 144, k=4 minus k=1. Positive means more loss at k=4. Intermediate evaluations follow the frozen protocol. Partial pairs cannot estimate effects. A later damaged or inconsistent record can suppress earlier completed pairs. See [the companion](../pilot06_companion/README.md) for limitations. The real pilot never reached this gate. Fixture outputs are synthetic.

@@ -1,3 +1,0 @@
-# Reference length failure
-
-The A5000 reference bank stopped with 1,024 math and 512 IF responses. Two IF prompts had 4,719 and 4,722 input tokens, exceeding the 4,096 context even before a 2,048-token reserve. The batch with the first failed the guard. The second was never generated. [reference.py](reference.py) checks all 512 inputs against 8,192 for reference generation and corresponding KL checks only. The ordinary panel context stays at 4,096. The revised offline length check passed. The earlier S1 was abandoned before any completed recovery or S1 evaluation. The historical controller requires private evidence. Use the [CPU test subset](../../README.md) for synthetic checks.
